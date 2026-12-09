@@ -15,9 +15,12 @@ app/
 ├── routes/             API route modules for auth, chatbot, and books
 ├── models/             SQLAlchemy library and user models
 ├── schemas/            Request and response validation
-├── services/           Authentication and Gemini integrations
+├── services/           Authentication, catalog, and Gemini logic
 ├── database/           SQLAlchemy engine and session dependencies
-└── authentication/     Password, JWT, and authorization helpers
+├── authentication/     Password, JWT, and authorization helpers
+├── rag/                Future retrieval pipeline (documentation only)
+├── embeddings/         Future embedding generation (documentation only)
+└── vector_store/       Future vector index (documentation only)
 ```
 
 The API provides `GET /`, which returns:
@@ -84,6 +87,16 @@ is at `http://127.0.0.1:8000/docs`.
   service-unavailable response.
 - Questions are checked for empty input, but responses are not grounded in
   college-specific content until a future RAG phase.
+
+## Library APIs
+
+- `GET /books` and `GET /books/search` are available to students and admins.
+- `POST /books`, `PUT /books/{id}`, and `DELETE /books/{id}` are admin-only.
+- `GET /resources` is available to students and admins.
+- `POST /resources` and `PUT /resources/{id}` are admin-only.
+
+Book and resource data is stored in the local SQLAlchemy-backed database for
+development. Search supports title, author, department, and semester filters.
 
 The local SQLite schema is initialized for development. Configuring a
 PostgreSQL URL does not create tables or establish a connection at startup;

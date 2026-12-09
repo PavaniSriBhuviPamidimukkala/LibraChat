@@ -71,5 +71,6 @@ def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
 
 require_chat_access = require_roles("student")
 require_book_access = require_roles("student", "admin")
+require_resource_access = require_roles("student", "admin")
 require_book_management = require_roles("admin")
 require_resource_management = require_roles("admin")

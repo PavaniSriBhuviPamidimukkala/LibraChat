@@ -68,14 +68,40 @@ retrieval are not part of this phase.
   the authenticated user.
 - Keep provider error details and credentials out of API responses.
 
-### Phase 5 — Database integration
+### Phase 5 — Library knowledge APIs and RAG preparation
+
+- [x] Add student/admin book listing, search, create, update, and delete APIs.
+- [x] Add resource listing, create, and update APIs with role-based access.
+- [x] Keep catalog business logic in dedicated service modules.
+- [x] Add documentation placeholders for RAG, embeddings, and vector storage.
+
+#### API architecture
+
+Requests pass through authenticated FastAPI routes and role dependencies to
+book/resource services, which query the existing SQLAlchemy models. Response
+schemas validate the returned catalog data. Books can be searched by title,
+author, department, and semester.
+
+#### Authorization
+
+- Students and admins can view/search books and view resources.
+- Only admins can create, update, and delete books or create and update
+  resources.
+
+#### RAG preparation
+
+The `rag/`, `embeddings/`, and `vector_store/` packages document future
+responsibilities only. This phase adds no embeddings, vector database,
+document ingestion, or RAG retrieval. Gemini remains unchanged.
+
+### Phase 6 — Database integration
 
 - Configure the Supabase PostgreSQL connection using a local environment
   variable.
 - Add migrations and database connectivity checks.
 - Verify model metadata against the intended PostgreSQL schema.
 
-### Phase 6 — Application scaffolding and library experience
+### Phase 7 — Application scaffolding and library experience
 
 - Initialize React.js and Tailwind CSS in `frontend/`.
 - Establish frontend/backend development conventions and API boundaries.
@@ -84,7 +110,7 @@ retrieval are not part of this phase.
   and library chat interface.
 - Add library search and resource-management workflows.
 
-### Phase 7 — Retrieval-augmented generation
+### Phase 8 — Retrieval-augmented generation
 
 - Add a RAG pipeline over approved library materials.
 - Validate that answers remain grounded in library-related information and

@@ -10,8 +10,8 @@ resources.
 This document describes the intended architecture. The current backend
 includes a FastAPI health endpoint, SQLAlchemy models and Pydantic schemas,
 bcrypt/JWT authentication, role authorization, and a Gemini-powered chatbot.
-Local development uses SQLite; Supabase PostgreSQL is not configured or
-contacted.
+Book and resource APIs are also available. Local development uses SQLite;
+Supabase PostgreSQL is not configured or contacted.
 
 ## Planned components
 
@@ -19,6 +19,8 @@ contacted.
   experiences, including dashboards and the library chat interface.
 - **Backend:** FastAPI application under `backend/app/`, organized into routes,
   models, schemas, services, database, and authentication packages.
+- **Library APIs:** Authenticated book and resource routes delegate catalog
+  operations to dedicated services and return validated schemas.
 - **Database layer:** SQLAlchemy models represent users, books, resources, and
   chat history. Chat history belongs to a user; catalog records are independent.
   SQLite tables are initialized for local development; PostgreSQL migrations
@@ -43,7 +45,17 @@ The current Gemini integration does not use RAG or retrieve college-specific
 catalog, syllabus, or guideline content. Supabase connectivity remains future
 work.
 
+## Library API access
+
+- Students and admins can list/search books and view resources.
+- Admins can create, update, and delete books, and create or update resources.
+- Role checks use the existing JWT-backed user lookup.
+
+The `rag/`, `embeddings/`, and `vector_store/` directories are documentation
+placeholders only; no vector store or embedding system is implemented.
+
 ## Current backend endpoint
 
 - `GET /` returns the JSON response `{"message": "LibraChat Backend Running"}`.
 - `POST /chatbot/query` requires a valid bearer JWT.
+- Book and resource routes are grouped under `/books` and `/resources`.

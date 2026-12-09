@@ -86,8 +86,10 @@ a runnable React application.
    student/admin role checks.
 4. **Gemini integration:** Add authenticated, library-scoped Gemini responses
    and chat history persistence.
-5. **Database integration:** Connect Supabase PostgreSQL and add migrations.
-6. **Application and library experience:** Initialize React/Tailwind and build
+5. **Library knowledge APIs:** Add role-protected book/resource APIs and RAG
+   preparation placeholders.
+6. **Database integration:** Connect Supabase PostgreSQL and add migrations.
+7. **Application and library experience:** Initialize React/Tailwind and build
    student/admin dashboards and the library chat interface.
-7. **Retrieval-augmented generation:** Ground responses in approved library
+8. **Retrieval-augmented generation:** Ground responses in approved library
    materials.
