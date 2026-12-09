@@ -9,8 +9,9 @@ resources.
 
 This document describes the intended architecture. The current backend
 includes a FastAPI health endpoint, SQLAlchemy models and Pydantic schemas,
-bcrypt/JWT authentication, and role authorization. Local development uses
-SQLite; Supabase PostgreSQL is not configured or contacted.
+bcrypt/JWT authentication, role authorization, and a Gemini-powered chatbot.
+Local development uses SQLite; Supabase PostgreSQL is not configured or
+contacted.
 
 ## Planned components
 
@@ -25,22 +26,24 @@ SQLite; Supabase PostgreSQL is not configured or contacted.
 - **Authentication:** bcrypt password hashes, expiring JWT access tokens, and
   database-backed role checks. Public registration creates student accounts;
   administrator accounts must be provisioned outside public registration.
-- **AI:** Google Gemini API, with a future retrieval-augmented generation
-  (RAG) layer to ground responses in approved library content.
+- **AI:** Google Gemini API with library-scoped system instructions. A future
+  retrieval-augmented generation (RAG) layer will ground responses in approved
+  library content.
 
-## Request flow (planned)
+## Chat request flow
 
-1. A student or administrator uses the React frontend.
-2. The frontend calls the FastAPI backend.
-3. The backend applies role-based access and retrieves authorized library
-   information from Supabase.
-4. The AI/retrieval layer uses approved library material to formulate a
-   library-scoped response.
-5. The backend returns the response to the frontend.
+1. An authenticated user submits a question to `POST /chatbot/query`.
+2. The backend validates the JWT and associates the request with its user.
+3. The Gemini service applies library-only instructions and generates a
+   response.
+4. The backend stores the question and answer in chat history, then returns
+   the answer.
 
-The steps above are a target design; Supabase connectivity and AI integration
-are not implemented yet. Authentication currently uses the local database.
+The current Gemini integration does not use RAG or retrieve college-specific
+catalog, syllabus, or guideline content. Supabase connectivity remains future
+work.
 
 ## Current backend endpoint
 
 - `GET /` returns the JSON response `{"message": "LibraChat Backend Running"}`.
+- `POST /chatbot/query` requires a valid bearer JWT.

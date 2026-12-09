@@ -35,14 +35,47 @@
 - [x] Provide register and login endpoints using the existing SQLAlchemy user
   model.
 
-### Phase 4 — Database integration
+### Phase 4 — Google Gemini API integration
+
+- [x] Load `GEMINI_API_KEY` from environment configuration without storing
+  credentials in source.
+- [x] Keep Gemini client and library-only instructions in a separate service.
+- [x] Add an authenticated chatbot endpoint and persist successful responses
+  to the user's chat history.
+- [x] Return explicit errors for missing Gemini configuration and provider
+  failures; validate empty questions.
+
+#### AI architecture
+
+The chatbot route calls the asynchronous Gemini service. The service uses the
+Google Gen AI SDK and applies system instructions that limit responses to
+college-library and academic-resource topics. RAG and college-specific
+retrieval are not part of this phase.
+
+#### Request flow
+
+1. Validate the question and authenticate the caller using the existing JWT.
+2. Send the question to the Gemini service with LibraChat's library-only
+   instruction.
+3. Return a generated answer and persist the user, question, and answer to
+   chat history.
+
+#### Security approach
+
+- Load the Gemini key from the backend `.env`/environment; never commit or log
+  its value.
+- Require a valid JWT before calling Gemini and associate stored history with
+  the authenticated user.
+- Keep provider error details and credentials out of API responses.
+
+### Phase 5 — Database integration
 
 - Configure the Supabase PostgreSQL connection using a local environment
   variable.
 - Add migrations and database connectivity checks.
 - Verify model metadata against the intended PostgreSQL schema.
 
-### Phase 5 — Application scaffolding and library experience
+### Phase 6 — Application scaffolding and library experience
 
 - Initialize React.js and Tailwind CSS in `frontend/`.
 - Establish frontend/backend development conventions and API boundaries.
@@ -51,9 +84,8 @@
   and library chat interface.
 - Add library search and resource-management workflows.
 
-### Phase 6 — AI and retrieval
+### Phase 7 — Retrieval-augmented generation
 
-- Integrate the Google Gemini API.
 - Add a RAG pipeline over approved library materials.
 - Validate that answers remain grounded in library-related information and
   handle unsupported questions appropriately.

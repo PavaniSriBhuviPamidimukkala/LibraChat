@@ -15,6 +15,7 @@ intended to be a general-purpose chatbot.
 - Provide separate student and administrator experiences.
 - Restrict assistant answers to library-related information.
 - Register student accounts and authenticate with expiring JWT access tokens.
+- Answer library-scoped chatbot questions through the Gemini API.
 
 ### Phase 1
 
@@ -29,7 +30,7 @@ intended to be a general-purpose chatbot.
   Supabase PostgreSQL integration is planned.
 - **Authentication:** bcrypt password hashing and JWT authentication are
   implemented in the backend.
-- **AI:** Google Gemini API (planned)
+- **AI:** Google Gemini API (integrated without RAG)
 - **Future architecture:** Retrieval-augmented generation (RAG)
 
 ## Project structure
@@ -83,8 +84,10 @@ a runnable React application.
    schemas for users, books, resources, and chat history.
 3. **Authentication and authorization:** Add bcrypt/JWT authentication and
    student/admin role checks.
-4. **Database integration:** Connect Supabase PostgreSQL and add migrations.
-5. **Application and library experience:** Initialize React/Tailwind and build
+4. **Gemini integration:** Add authenticated, library-scoped Gemini responses
+   and chat history persistence.
+5. **Database integration:** Connect Supabase PostgreSQL and add migrations.
+6. **Application and library experience:** Initialize React/Tailwind and build
    student/admin dashboards and the library chat interface.
-6. **AI and retrieval:** Integrate Gemini and add a RAG pipeline so responses
-   stay grounded in approved library materials.
+7. **Retrieval-augmented generation:** Ground responses in approved library
+   materials.

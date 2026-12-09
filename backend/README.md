@@ -15,7 +15,7 @@ app/
 ├── routes/             API route modules for auth, chatbot, and books
 ├── models/             SQLAlchemy library and user models
 ├── schemas/            Request and response validation
-├── services/           Authentication workflows
+├── services/           Authentication and Gemini integrations
 ├── database/           SQLAlchemy engine and session dependencies
 └── authentication/     Password, JWT, and authorization helpers
 ```
@@ -26,8 +26,9 @@ The API provides `GET /`, which returns:
 {"message": "LibraChat Backend Running"}
 ```
 
-Authentication endpoints use the local SQLite database by default. Supabase
-is not configured or contacted. AI integrations are not implemented.
+Authentication and chat history use the local SQLite database by default.
+Gemini is configured through `GEMINI_API_KEY`; Supabase is not configured or
+contacted.
 
 ## Install dependencies
 
@@ -73,6 +74,16 @@ is at `http://127.0.0.1:8000/docs`.
 - `POST /auth/login` verifies credentials and returns a short-lived JWT.
 - Protected routes can use role dependencies from
   `app/authentication/dependencies.py`.
+
+## Chatbot
+
+- `POST /chatbot/query` requires a valid bearer JWT.
+- The Gemini service applies LibraChat's library-only system instructions and
+  saves successful answers to the authenticated user's chat history.
+- Set `GEMINI_API_KEY` in `backend/.env`; missing configuration returns a
+  service-unavailable response.
+- Questions are checked for empty input, but responses are not grounded in
+  college-specific content until a future RAG phase.
 
 The local SQLite schema is initialized for development. Configuring a
 PostgreSQL URL does not create tables or establish a connection at startup;
