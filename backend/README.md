@@ -17,6 +17,7 @@ app/
 ├── schemas/            Request and response validation
 ├── services/           Authentication, catalog, and Gemini logic
 ├── database/           SQLAlchemy engine and session dependencies
+├── alembic/            Versioned database migrations
 ├── authentication/     Password, JWT, and authorization helpers
 ├── rag/                Future retrieval pipeline (documentation only)
 ├── embeddings/         Future embedding generation (documentation only)
@@ -29,9 +30,9 @@ The API provides `GET /`, which returns:
 {"message": "LibraChat Backend Running"}
 ```
 
-Authentication and chat history use the local SQLite database by default.
-Gemini is configured through `GEMINI_API_KEY`; Supabase is not configured or
-contacted.
+Configure `DATABASE_URL` or `SUPABASE_DATABASE_URL` for the database.
+`DATABASE_URL` takes precedence. SQLite remains supported for local
+development. Gemini is configured through `GEMINI_API_KEY`.
 
 ## Install dependencies
 
@@ -52,16 +53,18 @@ backend\.venv\Scripts\Activate.ps1
 
 ## Configure and run
 
-Copy the example configuration and set a private JWT secret (at least 32
-bytes). Keep `.env` out of source control:
+Copy the example configuration. Set either database URL and a private JWT
+secret (at least 32 bytes). Keep `.env` out of source control:
 
 ```bash
 cp backend/.env.example backend/.env
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Set the generated value as `JWT_SECRET` in `backend/.env`, then run from the
-repository root:
+For local SQLite, set `DATABASE_URL=sqlite:///./librachat.db`. To use Supabase,
+set `SUPABASE_DATABASE_URL` to the connection string from the Supabase project
+and leave `DATABASE_URL` empty (or set `DATABASE_URL` directly). Put the
+generated value in `JWT_SECRET`, then run from the repository root:
 
 ```bash
 cd backend
@@ -98,6 +101,18 @@ is at `http://127.0.0.1:8000/docs`.
 Book and resource data is stored in the local SQLAlchemy-backed database for
 development. Search supports title, author, department, and semester filters.
 
-The local SQLite schema is initialized for development. Configuring a
-PostgreSQL URL does not create tables or establish a connection at startup;
-database migrations and Supabase integration remain future work.
+## Database migrations
+
+From `backend/`, with the database URL set in the environment or `.env`:
+
+```bash
+alembic revision --autogenerate -m "Describe schema change"
+alembic upgrade head
+```
+
+For a fresh database, apply the checked-in initial migration with
+`alembic upgrade head`. Review each generated migration before applying it.
+The initial migration creates the users, books, resources, and chat-history
+tables. Application startup only initializes tables automatically for SQLite;
+PostgreSQL schemas are managed by Alembic. Supabase connectivity must be tested
+with project credentials in the deployment environment.

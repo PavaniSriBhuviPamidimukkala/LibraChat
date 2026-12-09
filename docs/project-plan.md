@@ -94,12 +94,40 @@ The `rag/`, `embeddings/`, and `vector_store/` packages document future
 responsibilities only. This phase adds no embeddings, vector database,
 document ingestion, or RAG retrieval. Gemini remains unchanged.
 
-### Phase 6 — Database integration
+### Phase 6 — Supabase PostgreSQL integration and migrations
 
-- Configure the Supabase PostgreSQL connection using a local environment
-  variable.
-- Add migrations and database connectivity checks.
-- Verify model metadata against the intended PostgreSQL schema.
+- [x] Resolve `DATABASE_URL` first and `SUPABASE_DATABASE_URL` as a fallback
+  from environment configuration.
+- [x] Configure SQLAlchemy to use PostgreSQL with the psycopg2 driver while
+  retaining explicit SQLite URLs for local development.
+- [x] Initialize Alembic with model metadata and an initial migration for
+  users, books, resources, and chat history.
+- [x] Keep PostgreSQL table creation under Alembic rather than application
+  startup.
+
+#### Supabase architecture
+
+FastAPI services use the SQLAlchemy engine configured from environment
+variables. PostgreSQL URLs are handled with psycopg2; SQLite remains available
+for local development. Supabase credentials are not stored in code or in the
+example environment file.
+
+#### Migration strategy
+
+Alembic's `env.py` imports the shared SQLAlchemy metadata, and revisions live
+under `backend/alembic/versions/`. Review each generated revision, apply it
+with `alembic upgrade head`, and use Alembic downgrade commands only when a
+reviewed rollback is appropriate.
+
+#### Database flow
+
+An API request obtains a SQLAlchemy session through the existing database
+dependency, and the service queries or updates ORM models. Alembic applies
+schema revisions to PostgreSQL before deployment. SQLite table initialization
+remains limited to local development.
+
+The migration and service layer are verified against local SQLite. Live
+Supabase connectivity remains to be verified using deployment credentials.
 
 ### Phase 7 — Application scaffolding and library experience
 

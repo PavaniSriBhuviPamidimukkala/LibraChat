@@ -26,8 +26,8 @@ intended to be a general-purpose chatbot.
 
 - **Frontend:** React.js and Tailwind CSS (planned)
 - **Backend:** FastAPI
-- **Database:** SQLAlchemy models with local SQLite for authentication;
-  Supabase PostgreSQL integration is planned.
+- **Database:** SQLAlchemy with local SQLite development support and
+  environment-configured Supabase PostgreSQL; Alembic migrations.
 - **Authentication:** bcrypt password hashing and JWT authentication are
   implemented in the backend.
 - **AI:** Google Gemini API (integrated without RAG)
@@ -88,7 +88,8 @@ a runnable React application.
    and chat history persistence.
 5. **Library knowledge APIs:** Add role-protected book/resource APIs and RAG
    preparation placeholders.
-6. **Database integration:** Connect Supabase PostgreSQL and add migrations.
+6. **Database integration:** Configure Supabase PostgreSQL and apply Alembic
+   migrations.
 7. **Application and library experience:** Initialize React/Tailwind and build
    student/admin dashboards and the library chat interface.
 8. **Retrieval-augmented generation:** Ground responses in approved library

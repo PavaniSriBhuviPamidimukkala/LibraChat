@@ -18,8 +18,8 @@ def create_database_engine() -> Engine:
         raise RuntimeError("DATABASE_URL must be configured before creating an engine.")
 
     url = make_url(DATABASE_URL)
-    if url.drivername in {"postgres", "postgresql"}:
-        url = url.set(drivername="postgresql+psycopg")
+    if url.drivername in {"postgres", "postgresql", "postgresql+psycopg"}:
+        url = url.set(drivername="postgresql+psycopg2")
 
     connect_args = {"check_same_thread": False} if url.get_backend_name() == "sqlite" else {}
     return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
@@ -31,6 +31,9 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def initialize_local_database() -> None:
+    if not DATABASE_URL:
+        return
+
     engine = create_database_engine()
     if engine.dialect.name == "sqlite":
         import app.models  # Register model metadata before local table creation.

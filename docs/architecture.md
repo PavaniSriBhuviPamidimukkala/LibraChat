@@ -11,7 +11,8 @@ This document describes the intended architecture. The current backend
 includes a FastAPI health endpoint, SQLAlchemy models and Pydantic schemas,
 bcrypt/JWT authentication, role authorization, and a Gemini-powered chatbot.
 Book and resource APIs are also available. Local development uses SQLite;
-Supabase PostgreSQL is not configured or contacted.
+PostgreSQL connections are configured through environment variables and
+managed with Alembic migrations.
 
 ## Planned components
 
@@ -23,8 +24,11 @@ Supabase PostgreSQL is not configured or contacted.
   operations to dedicated services and return validated schemas.
 - **Database layer:** SQLAlchemy models represent users, books, resources, and
   chat history. Chat history belongs to a user; catalog records are independent.
-  SQLite tables are initialized for local development; PostgreSQL migrations
-  and Supabase connectivity remain future work.
+  SQLite tables are initialized for local development; PostgreSQL schema
+  changes are applied with Alembic.
+- **Database configuration:** `DATABASE_URL` takes precedence over
+  `SUPABASE_DATABASE_URL`. Credentials are supplied by the deployment
+  environment and are not committed.
 - **Authentication:** bcrypt password hashes, expiring JWT access tokens, and
   database-backed role checks. Public registration creates student accounts;
   administrator accounts must be provisioned outside public registration.
@@ -42,8 +46,8 @@ Supabase PostgreSQL is not configured or contacted.
    the answer.
 
 The current Gemini integration does not use RAG or retrieve college-specific
-catalog, syllabus, or guideline content. Supabase connectivity remains future
-work.
+catalog, syllabus, or guideline content. Live Supabase connectivity must be
+verified in the deployment environment.
 
 ## Library API access
 
