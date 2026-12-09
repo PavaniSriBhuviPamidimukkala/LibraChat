@@ -64,19 +64,18 @@ class ResourceUploadTests(unittest.TestCase):
         self.engine.dispose()
 
     @staticmethod
-    def _create_pdf() -> bytes:
+    def _create_pdf(
+        text: str = "Python programming books for the library and academic resources.",
+    ) -> bytes:
         document = pymupdf.open()
-        document.new_page().insert_text(
-            (72, 72),
-            "Python programming books for the library and academic resources.",
-        )
+        document.new_page().insert_text((72, 72), text)
         return document.tobytes()
 
-    def _upload(self, content: bytes):
+    def _upload(self, content: bytes, *, title: str = "Python Guide"):
         return self.client.post(
             "/resources/upload",
             data={
-                "title": "Python Guide",
+                "title": title,
                 "department": "CS",
                 "semester": "1",
                 "type": "book",
@@ -242,6 +241,73 @@ class ResourceUploadTests(unittest.TestCase):
             json={"question": "What resources are available?"},
         )
         self.assertEqual(response.status_code, 401)
+
+    def test_pdf_upload_to_retrieval_and_sources_end_to_end(self) -> None:
+        app.dependency_overrides[get_current_user] = lambda: self.admin
+        matching_vector = [1.0] + [0.0] * (GEMINI_EMBEDDING_DIMENSIONS - 1)
+        with patch(
+            "app.services.document_ingestion_service.embed_documents",
+            new=AsyncMock(side_effect=[[matching_vector], [matching_vector]]),
+        ) as embed_documents:
+            first = self._upload(
+                self._create_pdf("Python programming fundamentals."),
+                title="Python Guide",
+            )
+            second = self._upload(
+                self._create_pdf("Python syllabus and course references."),
+                title="Python Syllabus",
+            )
+
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(second.status_code, 201, second.text)
+        self.assertIn("Python programming fundamentals", first.json()["content"])
+        self.assertEqual(embed_documents.await_count, 2)
+
+        app.dependency_overrides[get_current_user] = lambda: self.student
+        with (
+            patch(
+                "app.rag.retrieval.embed_query",
+                new=AsyncMock(return_value=matching_vector),
+            ),
+            patch(
+                "app.routes.chatbot.generate_answer",
+                new=AsyncMock(return_value="The resources describe Python."),
+            ),
+        ):
+            relevant_response = self.client.post(
+                "/chatbot/query",
+                json={"question": "What do the Python resources cover?"},
+            )
+
+        self.assertEqual(relevant_response.status_code, 200, relevant_response.text)
+        relevant_sources = relevant_response.json()["sources"]
+        self.assertEqual(
+            {source["title"] for source in relevant_sources},
+            {"Python Guide", "Python Syllabus"},
+        )
+        self.assertIn("[Source: Python Guide]", relevant_response.json()["answer"])
+        self.assertIn("[Source: Python Syllabus]", relevant_response.json()["answer"])
+
+        unrelated_vector = [0.0, 1.0] + [0.0] * (GEMINI_EMBEDDING_DIMENSIONS - 2)
+        with (
+            patch(
+                "app.rag.retrieval.embed_query",
+                new=AsyncMock(return_value=unrelated_vector),
+            ),
+            patch(
+                "app.routes.chatbot.generate_answer",
+                new=AsyncMock(),
+            ) as generate_answer_mock,
+        ):
+            unrelated_response = self.client.post(
+                "/chatbot/query",
+                json={"question": "Who won yesterday's football match?"},
+            )
+
+        self.assertEqual(unrelated_response.status_code, 200, unrelated_response.text)
+        self.assertEqual(unrelated_response.json()["sources"], [])
+        self.assertIn("couldn't find relevant information", unrelated_response.json()["answer"])
+        generate_answer_mock.assert_not_awaited()
 
 
 class RetrievalServiceTests(unittest.IsolatedAsyncioTestCase):

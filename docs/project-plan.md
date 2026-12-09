@@ -262,6 +262,59 @@ interactive API documentation from request/response schemas.
 - Automated tests mock Gemini and vector search; production Supabase and live
   Gemini behavior remain to be verified in deployment.
 
+### Phase 10.5 — RAG validation and production verification preparation
+
+- [x] Add an idempotent utility to re-embed null `ResourceChunk.embedding`
+  values in configurable batches.
+- [x] Add a labeled JSON evaluation dataset covering relevant, irrelevant,
+  multiple-match, and no-context questions.
+- [x] Log candidate titles, similarity scores, threshold, and acceptance at
+  DEBUG level without logging questions, chunks, or vector values.
+- [x] Add an end-to-end PDF upload → embedding → SQLite vector storage →
+  retrieval → cited chatbot response test with mocked Gemini calls.
+- [x] Verify vector dimensions, migration SQL, SQLite migration state, and
+  PostgreSQL similarity/filter query compilation without external services.
+- [x] Document re-embedding, evaluation, threshold tuning, and deployment
+  verification in the project and backend guides.
+
+Run the backfill from `backend/` with
+`python -m app.scripts.reembed_chunks`. It reads `RAG_REEMBED_BATCH_SIZE`
+(default `32`) or accepts `--batch-size`; chunks with existing vectors are
+skipped and conditional updates avoid overwriting vectors saved by another
+worker. Failed provider batches are not committed.
+
+The evaluation fixtures intentionally use synthetic similarity scores; they
+test threshold behavior and expected no-context handling, not production
+embedding quality. Start threshold calibration at `0.5`, compare labeled
+results around `0.45`–`0.6`, and select a value that balances false matches
+against missed resources.
+
+#### Supabase readiness status
+
+The SQLAlchemy/PostgreSQL driver, pgvector extension migration, 768-dimensional
+column, HNSW cosine index, and similarity/filter SQL have local/offline
+verification. No live Supabase credentials are present and no live connection
+was attempted. Production readiness still requires applying migrations and
+smoke-testing upload/search using deployment-managed credentials.
+
+### Phase 10.6 — Supabase migration and production smoke-test readiness
+
+- [x] Add an explicit-origin CORS configuration for browser clients; wildcard
+  origins are rejected.
+- [x] Add `GET /health`, which checks database connectivity with `SELECT 1`
+  and returns a generic 503 response without leaking connection details.
+- [x] Document Supabase project setup, pgvector, connection configuration,
+  Alembic migration, schema verification, and admin/student smoke tests.
+- [ ] Apply migrations to a real Supabase project and verify the extension,
+  tables, vector dimension, and HNSW index.
+- [ ] Run the Gemini-backed admin upload and student retrieval/citation
+  smoke test in that deployment.
+
+The local readiness code and user-run deployment guide are complete. Live
+cloud validation is blocked until the project owner configures private
+Supabase and Gemini credentials; no credentials are checked into the
+repository and no live endpoint has been contacted.
+
 ### Phase 11 — Application scaffolding and library experience
 
 - Initialize React.js and Tailwind CSS in `frontend/`.

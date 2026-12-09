@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES
+from app.authentication.dependencies import get_current_user
 from app.authentication.jwt import JWTConfigurationError
 from app.database.database import get_db
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.user import UserRead
+from app.models.user import User
 from app.services.auth_service import (
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
@@ -61,3 +63,10 @@ def login(payload: LoginRequest, db: DatabaseSession) -> TokenResponse:
         access_token=token,
         expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+
+
+@router.get("/me", response_model=UserRead)
+def get_current_profile(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> UserRead:
+    return UserRead.model_validate(current_user)

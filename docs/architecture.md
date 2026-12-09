@@ -1,70 +1,63 @@
 # LibraChat Architecture
 
-## Purpose and scope
+## Scope and components
 
-LibraChat is a virtual librarian for college libraries, not a general-purpose
-chatbot. Its planned answers are limited to library-related material such as
-books, syllabi, reference materials, library guidelines, and academic
-resources.
+LibraChat is a library-grounded assistant for college resources, not a
+general-purpose chatbot. The backend is FastAPI with SQLAlchemy models,
+Pydantic schemas, separate routes/services, and bcrypt/JWT authentication.
+Student and admin access is checked through the database-backed JWT
+dependency; PDF resource uploads require an admin.
 
-This document describes the intended architecture. The current backend
-includes a FastAPI health endpoint, SQLAlchemy models and Pydantic schemas,
-bcrypt/JWT authentication, role authorization, and a Gemini-powered chatbot.
-Book and resource APIs are also available. Local development uses SQLite;
-PostgreSQL connections are configured through environment variables and
-managed with Alembic migrations.
+PostgreSQL uses Supabase with pgvector. SQLite remains available locally: its
+JSON-backed embedding column is searched with a cosine-similarity fallback.
+The `DATABASE_URL` environment variable takes precedence over
+`SUPABASE_DATABASE_URL`. Secrets and connection strings are provided through
+environment configuration and are not committed.
 
-## Planned components
+## Document ingestion
 
-- **Frontend:** React.js and Tailwind CSS for student and administrator
-  experiences, including dashboards and the library chat interface.
-- **Backend:** FastAPI application under `backend/app/`, organized into routes,
-  models, schemas, services, database, and authentication packages.
-- **Library APIs:** Authenticated book and resource routes delegate catalog
-  operations to dedicated services and return validated schemas.
-- **Database layer:** SQLAlchemy models represent users, books, resources, and
-  chat history. Chat history belongs to a user; catalog records are independent.
-  SQLite tables are initialized for local development; PostgreSQL schema
-  changes are applied with Alembic.
-- **Database configuration:** `DATABASE_URL` takes precedence over
-  `SUPABASE_DATABASE_URL`. Credentials are supplied by the deployment
-  environment and are not committed.
-- **Authentication:** bcrypt password hashes, expiring JWT access tokens, and
-  database-backed role checks. Public registration creates student accounts;
-  administrator accounts must be provisioned outside public registration.
-- **AI:** Google Gemini API with library-scoped system instructions. A future
-  retrieval-augmented generation (RAG) layer will ground responses in approved
-  library content.
+1. An administrator uploads a PDF and resource metadata.
+2. PyMuPDF extracts text; cleaning and overlapping character chunking prepare
+   the content. OCR is not used.
+3. Gemini produces 768-dimensional document embeddings.
+4. The resource and `ResourceChunk` rows—including text, index, metadata, and
+   embedding—are stored in one SQLAlchemy transaction.
 
-## Chat request flow
+The PostgreSQL migration enables pgvector and creates a cosine HNSW index.
+Existing chunks with null embeddings can be processed using the
+`app.scripts.reembed_chunks` utility.
 
-1. An authenticated user submits a question to `POST /chatbot/query`.
-2. The backend validates the JWT and associates the request with its user.
-3. The route calls the retrieval hook. It currently returns no chunks because
-   no vector store is configured.
-4. The Gemini service applies library-only instructions and generates a
-   response, optionally using retrieved context when available.
-5. The backend stores the question and answer in chat history, then returns
-   the answer.
+## Chat and retrieval
 
-The current retrieval hook is a placeholder and does not retrieve
-college-specific catalog, syllabus, or guideline content. PDF extraction,
-document ingestion, and vector indexing are not implemented. Live Supabase
-connectivity must be verified in the deployment environment.
+1. A student or admin submits an authenticated question, optionally filtered
+   by department, semester, or resource type.
+2. The backend embeds the question and searches the vector store for up to
+   `RAG_TOP_K` candidates.
+3. Retrieval calculates cosine similarity, logs candidate titles/scores at
+   DEBUG level, and discards results below `RAG_RELEVANCE_THRESHOLD`.
+4. Gemini receives only the remaining library context. It is instructed not
+   to use outside knowledge, to acknowledge insufficient context, and to cite
+   the supplied titles.
+5. The response includes the answer and source title/type/chunk objects.
+   Inline source-title citations are saved with the answer in chat history.
+   When no relevant chunks remain, a fixed unavailable response is returned
+   without asking Gemini to answer without evidence.
 
-## Library API access
+The default top-k is 5 and the initial similarity threshold is 0.5. Threshold
+values should be calibrated using representative, labeled library questions;
+the included evaluation dataset is synthetic and is not a production quality
+measurement.
 
-- Students and admins can list/search books and view resources.
-- Admins can create, update, and delete books, and create or update resources.
-- Role checks use the existing JWT-backed user lookup.
+## Production verification
 
-The `rag/`, `embeddings/`, `document_processing/`, and `vector_store/`
-packages separate future ingestion, chunking, embedding, retrieval, and
-storage responsibilities. The Gemini embedding service and vector-store
-protocol are prepared, but no vector store is configured or queried.
+The ORM uses `vector(768)`, matching Gemini's configured output dimensionality.
+Alembic enables the vector extension and creates the HNSW cosine index.
+Offline PostgreSQL SQL compilation and SQLite migration checks can validate
+schema generation, but neither proves connectivity or extension privileges on
+a real Supabase project. Verify the migration and a small upload/retrieval
+smoke test in the deployment environment without sharing credentials.
 
-## Current backend endpoint
+## Frontend
 
-- `GET /` returns the JSON response `{"message": "LibraChat Backend Running"}`.
-- `POST /chatbot/query` requires a valid bearer JWT.
-- Book and resource routes are grouped under `/books` and `/resources`.
+`frontend/` currently contains only placeholder directories. React/Tailwind
+implementation is a future phase.

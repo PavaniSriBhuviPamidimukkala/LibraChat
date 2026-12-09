@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Mapping
 
 from sqlalchemy.orm import Session
@@ -6,6 +7,8 @@ from app.core.config import RAG_RELEVANCE_THRESHOLD, RAG_TOP_K
 from app.embeddings.embedding_service import embed_query
 from app.vector_store.sqlalchemy_store import SQLAlchemyVectorStore
 from app.vector_store.store import VectorSearchResult, VectorStore
+
+logger = logging.getLogger(__name__)
 
 
 async def retrieve_context(
@@ -31,5 +34,22 @@ async def retrieve_context(
         query_embedding,
         limit=limit,
         filters=filters,
+    )
+    logger.debug(
+        "RAG candidates (top_k=%d, threshold=%.3f): %s",
+        limit,
+        min_score,
+        [
+            {
+                "title": (
+                    result.metadata.get("title", "Library resource")
+                    .replace("\n", " ")
+                    .replace("\r", " ")[:120]
+                ),
+                "score": round(result.score, 4),
+                "relevant": result.score >= min_score,
+            }
+            for result in candidates
+        ],
     )
     return [result for result in candidates if result.score >= min_score]

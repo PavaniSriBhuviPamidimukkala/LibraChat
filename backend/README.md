@@ -75,6 +75,13 @@ uvicorn app.main:app --reload
 The API is available at `http://127.0.0.1:8000`; interactive documentation
 is at `http://127.0.0.1:8000/docs`.
 
+`GET /health` checks database connectivity and returns HTTP 503 with a
+generic message if it cannot connect. Configure comma-separated exact browser
+origins with `CORS_ORIGINS`; wildcard origins are rejected. Set this only to
+trusted origins, and keep it empty when browser cross-origin access is not
+needed. See [the Supabase deployment guide](../docs/supabase-deployment.md)
+before configuring a production database.
+
 ## Authentication
 
 - `POST /auth/register` creates a student account.
@@ -93,7 +100,9 @@ is at `http://127.0.0.1:8000/docs`.
   answers and source citations are saved to the authenticated user's chat
   history.
 - Gemini is instructed to answer only from retrieved library context, state
-  when it is insufficient, and cite supplied source titles.
+  when it is insufficient, avoid unsupported claims, and cite supplied source
+  titles. If retrieval is empty, the API returns a fixed unavailable response
+  without calling Gemini.
 - Set `GEMINI_API_KEY` in `backend/.env`; missing configuration returns a
   service-unavailable response.
 
@@ -110,6 +119,51 @@ is at `http://127.0.0.1:8000/docs`.
   Apply pending migrations with `alembic upgrade head`.
 - Existing Phase 8 chunks have no vectors; re-embed or re-upload them before
   they can be retrieved.
+
+## Re-embed existing chunks
+
+Set `DATABASE_URL` or `SUPABASE_DATABASE_URL` and `GEMINI_API_KEY`, then run
+from `backend/`:
+
+```bash
+python -m app.scripts.reembed_chunks
+```
+
+The utility selects only `resource_chunks` rows whose embedding is null,
+processes them in batches of `RAG_REEMBED_BATCH_SIZE` (default 32), and
+conditionally updates each still-null embedding. Override the batch size with
+`--batch-size 16`. Completed batches are committed independently; a provider
+failure logs an error and exits non-zero without storing the failed batch.
+Progress logs contain counts, not chunk text or API keys. Run one utility
+process at a time to avoid redundant provider calls.
+
+## RAG evaluation and tuning
+
+The small labeled dataset is in `tests/fixtures/rag_evaluation.json`. It
+covers relevant results, irrelevant results, multiple matching resources, and
+questions with no relevant library context. Run it without external services:
+
+```bash
+python -m unittest discover -s tests -p 'test_rag_evaluation.py' -v
+```
+
+Embedding and vector calls in the full test suite are mocked. The dataset
+validates threshold behavior; its scores are synthetic, not a measured
+production benchmark.
+
+`RAG_RELEVANCE_THRESHOLD` accepts values from 0 to 1; start at `0.5`. Raising
+the threshold reduces weak matches but may hide relevant content; lowering it
+increases recall and can admit unrelated chunks. Use labeled questions from
+the actual collection to tune in small increments (for example, compare
+`0.45`, `0.5`, and `0.6`). `RAG_TOP_K` accepts values from 1 to 50 and defaults
+to 5. Retrieval score diagnostics include source title, rounded cosine score,
+and whether the threshold accepted it. Enable them with:
+
+```bash
+uvicorn app.main:app --log-level debug
+```
+
+Diagnostics omit questions, chunk text, embeddings, and credentials.
 
 ## Library APIs
 
@@ -138,6 +192,10 @@ For a fresh database, apply the checked-in initial migration with
 The migration history creates users, books, resources, chat history, resource
 chunks, and pgvector columns/indexes. Application startup only initializes
 tables automatically for SQLite; PostgreSQL schemas are managed by Alembic.
-The migration can be checked locally with SQLite; Supabase connectivity and
-pgvector extension availability must be verified in the deployment
-environment.
+The pgvector migration enables the extension, stores 768-dimensional vectors,
+and creates an HNSW cosine index. PostgreSQL migration SQL can be compiled
+offline and the migration chain checked locally with SQLite. These checks do
+not verify a live Supabase connection or extension permissions. Before
+production, configure the Supabase connection string in the deployment
+environment, apply `alembic upgrade head`, then smoke-test upload and
+similarity search without exposing credentials.

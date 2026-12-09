@@ -61,18 +61,33 @@ async def generate_answer(
             f"User question:\n{question}"
         )
 
-    try:
-        response = await client.aio.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=_SYSTEM_INSTRUCTION,
-                temperature=0.2,
-                max_output_tokens=1024,
-            ),
-        )
-    except (errors.APIError, httpx2.HTTPError, TimeoutError) as exc:
-        raise GeminiServiceError("Gemini could not generate a response.") from exc
+    model_candidates = (GEMINI_MODEL, "gemini-3.1-flash-lite")
+    response = None
+    last_error: Exception | None = None
+    for model in dict.fromkeys(model_candidates):
+        try:
+            response = await client.aio.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=_SYSTEM_INSTRUCTION,
+                    temperature=0.2,
+                    max_output_tokens=1024,
+                ),
+            )
+            break
+        except errors.APIError as exc:
+            last_error = exc
+            code = getattr(exc, "code", None)
+            status = getattr(exc, "status", "")
+            if code == 404 or status == "NOT_FOUND":
+                continue
+            raise GeminiServiceError("Gemini could not generate a response.") from exc
+        except (httpx2.HTTPError, TimeoutError) as exc:
+            raise GeminiServiceError("Gemini could not generate a response.") from exc
+
+    if response is None:
+        raise GeminiServiceError("Gemini could not generate a response.") from last_error
 
     answer = response.text
     if not answer or not answer.strip():

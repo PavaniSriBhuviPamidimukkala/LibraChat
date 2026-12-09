@@ -54,3 +54,11 @@ def update_resource(
     db.commit()
     db.refresh(resource)
     return resource
+
+
+def delete_resource(db: Session, resource_id: UUID) -> None:
+    resource = db.get(Resource, resource_id)
+    if resource is None:
+        raise ResourceNotFoundError
+    db.delete(resource)
+    db.commit()

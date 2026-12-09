@@ -34,6 +34,7 @@ from app.services.gemini_service import GeminiConfigurationError
 from app.services.resource_service import (
     ResourceNotFoundError,
     create_resource,
+    delete_resource,
     list_resources,
     update_resource,
 )
@@ -175,3 +176,18 @@ def edit_resource(
             detail="Resource not found.",
         ) from None
     return ResourceRead.model_validate(resource)
+
+
+@router.delete("/{resource_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_resource(
+    resource_id: UUID,
+    _: ResourceAdmin,
+    db: DatabaseSession,
+) -> None:
+    try:
+        delete_resource(db, resource_id)
+    except ResourceNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resource not found.",
+        ) from None

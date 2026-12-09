@@ -1,9 +1,10 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.authentication.dependencies import get_current_user
 from app.database.database import get_db
@@ -11,7 +12,12 @@ from app.embeddings.embedding_service import EmbeddingServiceError
 from app.models.chat_history import ChatHistory
 from app.models.user import User
 from app.rag.retrieval import retrieve_context
-from app.schemas.chat import ChatRequest, ChatResponse, ChatSource
+from app.schemas.chat import (
+    ChatHistoryRead,
+    ChatRequest,
+    ChatResponse,
+    ChatSource,
+)
 from app.services.gemini_service import (
     GeminiConfigurationError,
     GeminiServiceError,
@@ -24,6 +30,24 @@ _NO_CONTEXT_ANSWER = (
     "I couldn't find relevant information in the uploaded library resources. "
     "I can only answer from available library materials."
 )
+
+
+@router.get("/history", response_model=list[ChatHistoryRead])
+def get_chat_history(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[ChatHistoryRead]:
+    statement = (
+        select(ChatHistory)
+        .where(ChatHistory.user_id == current_user.id)
+        .order_by(ChatHistory.created_at.desc(), ChatHistory.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    history = list(db.scalars(statement))
+    return [ChatHistoryRead.model_validate(item) for item in history]
 
 
 @router.post("/query", response_model=ChatResponse)
