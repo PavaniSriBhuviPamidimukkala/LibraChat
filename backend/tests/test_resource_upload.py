@@ -1,7 +1,7 @@
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID, uuid4
 
 import pymupdf
@@ -19,6 +19,7 @@ from app.models.chat_history import ChatHistory
 from app.models.resource import Resource, ResourceChunk
 from app.models.user import User
 from app.rag.retrieval import retrieve_context
+from app.services.gemini_service import generate_answer
 from app.vector_store.sqlalchemy_store import SQLAlchemyVectorStore
 from app.vector_store.store import VectorSearchResult, VectorStore
 
@@ -90,6 +91,15 @@ class ResourceUploadTests(unittest.TestCase):
         response = self._upload(self.pdf_data)
         self.assertEqual(response.status_code, 403)
 
+    def test_openapi_documents_filters_and_sources_without_embeddings(self) -> None:
+        response = self.client.get("/openapi.json")
+        self.assertEqual(response.status_code, 200)
+        schemas = response.json()["components"]["schemas"]
+        self.assertIn("department", schemas["ChatRequest"]["properties"])
+        self.assertIn("resource_type", schemas["ChatRequest"]["properties"])
+        self.assertIn("sources", schemas["ChatResponse"]["properties"])
+        self.assertNotIn("embedding", schemas["ResourceRead"]["properties"])
+
     def test_admin_upload_persists_chunks_and_embeddings(self) -> None:
         app.dependency_overrides[get_current_user] = lambda: self.admin
         with patch(
@@ -123,10 +133,23 @@ class ResourceUploadTests(unittest.TestCase):
                 SQLAlchemyVectorStore(db).search(
                     [0.1] * GEMINI_EMBEDDING_DIMENSIONS,
                     limit=1,
+                    filters={
+                        "department": "CS",
+                        "semester": "1",
+                        "resource_type": "book",
+                    },
                 )
             )
             self.assertEqual(len(result_chunks), 1)
             self.assertAlmostEqual(result_chunks[0].score, 1.0)
+            excluded_chunks = asyncio.run(
+                SQLAlchemyVectorStore(db).search(
+                    [0.1] * GEMINI_EMBEDDING_DIMENSIONS,
+                    limit=1,
+                    filters={"department": "BIO"},
+                )
+            )
+            self.assertEqual(excluded_chunks, [])
 
     def test_invalid_pdf_is_rejected(self) -> None:
         app.dependency_overrides[get_current_user] = lambda: self.admin
@@ -150,25 +173,75 @@ class ResourceUploadTests(unittest.TestCase):
             ) as retrieve,
             patch(
                 "app.routes.chatbot.generate_answer",
-                new=AsyncMock(return_value="See the Python Guide."),
+                new=AsyncMock(return_value="The uploaded material covers Python."),
             ) as generate,
         ):
             response = self.client.post(
                 "/chatbot/query",
-                json={"question": "What Python resources are available?"},
+                json={
+                    "question": "What Python resources are available?",
+                    "department": "CS",
+                    "semester": "1",
+                    "resource_type": "book",
+                },
             )
 
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["answer"], "See the Python Guide.")
+        self.assertIn("[Source: Python Guide]", response.json()["answer"])
+        self.assertEqual(
+            response.json()["sources"],
+            [
+                {
+                    "title": "Python Guide",
+                    "type": "resource",
+                    "chunk": "Python resources are available.",
+                }
+            ],
+        )
         retrieve.assert_awaited_once()
         generate.assert_awaited_once()
+        self.assertEqual(
+            retrieve.await_args.kwargs["filters"],
+            {"department": "CS", "semester": "1", "resource_type": "book"},
+        )
         context = generate.await_args.kwargs["context"]
         self.assertIn("Title: Python Guide", context[0])
         self.assertIn("Python resources are available.", context[0])
         with Session(self.engine) as db:
-            self.assertEqual(
-                db.scalar(select(func.count()).select_from(ChatHistory)), 1
+            history = db.scalar(select(ChatHistory))
+            self.assertIsNotNone(history)
+            self.assertIn("[Source: Python Guide]", history.answer)
+
+    def test_chat_empty_retrieval_returns_no_sources(self) -> None:
+        app.dependency_overrides[get_current_user] = lambda: self.student
+        with (
+            patch(
+                "app.routes.chatbot.retrieve_context",
+                new=AsyncMock(return_value=[]),
+            ),
+            patch(
+                "app.routes.chatbot.generate_answer",
+                new=AsyncMock(
+                    return_value="The uploaded library resources do not contain this information."
+                ),
+            ) as generate,
+        ):
+            response = self.client.post(
+                "/chatbot/query",
+                json={"question": "What is in the uploaded library?"},
             )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["sources"], [])
+        self.assertIn("couldn't find relevant information", response.json()["answer"])
+        generate.assert_not_awaited()
+
+    def test_chat_requires_authentication(self) -> None:
+        response = self.client.post(
+            "/chatbot/query",
+            json={"question": "What resources are available?"},
+        )
+        self.assertEqual(response.status_code, 401)
 
 
 class RetrievalServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -197,7 +270,64 @@ class RetrievalServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(retrieved, [result])
         embed_query.assert_awaited_once_with("library policies")
-        vector_store.search.assert_awaited_once_with(query_embedding, limit=5)
+        vector_store.search.assert_awaited_once_with(
+            query_embedding,
+            limit=5,
+            filters=None,
+        )
+
+    async def test_retrieval_rejects_irrelevant_results_and_passes_filters(self) -> None:
+        relevant = VectorSearchResult(
+            chunk_id=str(uuid4()),
+            document_id=str(uuid4()),
+            chunk_index=0,
+            text="Relevant",
+            score=0.82,
+        )
+        irrelevant = VectorSearchResult(
+            chunk_id=str(uuid4()),
+            document_id=str(uuid4()),
+            chunk_index=0,
+            text="Unrelated",
+            score=0.21,
+        )
+        vector_store = Mock(spec=VectorStore)
+        vector_store.search = AsyncMock(return_value=[relevant, irrelevant])
+        filters = {"department": "CS", "semester": "2"}
+
+        with patch(
+            "app.rag.retrieval.embed_query",
+            new=AsyncMock(return_value=[0.1] * GEMINI_EMBEDDING_DIMENSIONS),
+        ):
+            retrieved = await retrieve_context(
+                "data structures",
+                db=Mock(spec=Session),
+                vector_store=vector_store,
+                limit=3,
+                min_score=0.5,
+                filters=filters,
+            )
+
+        self.assertEqual(retrieved, [relevant])
+        vector_store.search.assert_awaited_once_with(
+            [0.1] * GEMINI_EMBEDDING_DIMENSIONS,
+            limit=3,
+            filters=filters,
+        )
+
+    async def test_retrieval_handles_empty_context(self) -> None:
+        vector_store = Mock(spec=VectorStore)
+        vector_store.search = AsyncMock(return_value=[])
+        with patch(
+            "app.rag.retrieval.embed_query",
+            new=AsyncMock(return_value=[0.1] * GEMINI_EMBEDDING_DIMENSIONS),
+        ):
+            retrieved = await retrieve_context(
+                "missing topic",
+                db=Mock(spec=Session),
+                vector_store=vector_store,
+            )
+        self.assertEqual(retrieved, [])
 
 
 class EmbeddingServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -228,6 +358,32 @@ class EmbeddingServiceTests(unittest.IsolatedAsyncioTestCase):
         config = models.calls[0]["config"]
         self.assertEqual(config.output_dimensionality, GEMINI_EMBEDDING_DIMENSIONS)
         self.assertEqual(config.task_type, "RETRIEVAL_DOCUMENT")
+
+
+class GeminiPromptTests(unittest.IsolatedAsyncioTestCase):
+    async def test_prompt_requires_library_context_and_source_citations(self) -> None:
+        class FakeModels:
+            request = None
+
+            async def generate_content(self, **kwargs):
+                self.request = kwargs
+                return SimpleNamespace(text="Grounded answer.")
+
+        models = FakeModels()
+        client = SimpleNamespace(aio=SimpleNamespace(models=models))
+        with patch(
+            "app.services.gemini_service.get_gemini_client",
+            return_value=client,
+        ):
+            await generate_answer(
+                "What does this resource say?",
+                context=["Title: Guide\n[Source: Guide]\nContent: The answer."],
+            )
+
+        instruction = models.request["config"].system_instruction
+        self.assertIn("only from the retrieved library context", instruction)
+        self.assertIn("do not guess", instruction)
+        self.assertIn("[Source: title]", instruction)
 
 
 if __name__ == "__main__":

@@ -26,5 +26,9 @@ class VectorStore(Protocol):
     async def upsert(self, records: Sequence[VectorRecord]) -> None: ...
 
     async def search(
-        self, embedding: Sequence[float], *, limit: int
+        self,
+        embedding: Sequence[float],
+        *,
+        limit: int,
+        filters: Mapping[str, str] | None = None,
     ) -> list[VectorSearchResult]: ...

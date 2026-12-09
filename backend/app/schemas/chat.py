@@ -12,6 +12,9 @@ class ChatHistoryCreate(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
+    department: str | None = Field(default=None, max_length=255)
+    semester: str | None = Field(default=None, max_length=50)
+    resource_type: str | None = Field(default=None, max_length=64)
 
     @field_validator("question")
     @classmethod
@@ -21,9 +24,27 @@ class ChatRequest(BaseModel):
             raise ValueError("Question must not be blank.")
         return question
 
+    @field_validator("department", "semester", "resource_type", mode="before")
+    @classmethod
+    def filter_must_not_be_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError("Metadata filters must not be blank.")
+        return value
+
+
+class ChatSource(BaseModel):
+    title: str = Field(min_length=1)
+    type: str = Field(min_length=1)
+    chunk: str = Field(min_length=1)
+
 
 class ChatResponse(BaseModel):
     answer: str = Field(min_length=1)
+    sources: list[ChatSource] = Field(default_factory=list)
 
 
 class ChatHistoryRead(ChatHistoryCreate):

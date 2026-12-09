@@ -1,5 +1,5 @@
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -8,6 +8,12 @@ from sqlalchemy.orm import Session
 from app.core.config import GEMINI_EMBEDDING_DIMENSIONS
 from app.models.resource import ResourceChunk
 from app.vector_store.store import VectorRecord, VectorSearchResult, VectorStore
+
+_FILTER_METADATA_KEYS = {
+    "department": "department",
+    "semester": "semester",
+    "resource_type": "type",
+}
 
 
 def _validated_embedding(embedding: Sequence[float]) -> list[float]:
@@ -41,6 +47,20 @@ def _cosine_distance(left: Sequence[float], right: Sequence[float]) -> float:
     return 1.0 - dot_product / (left_norm * right_norm)
 
 
+def _normalize_filters(filters: Mapping[str, str] | None) -> dict[str, str]:
+    if filters is None:
+        return {}
+    unknown_filters = set(filters) - _FILTER_METADATA_KEYS.keys()
+    if unknown_filters:
+        raise ValueError(f"Unsupported metadata filters: {sorted(unknown_filters)}")
+    normalized: dict[str, str] = {}
+    for key, value in filters.items():
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Metadata filter values must be non-blank strings.")
+        normalized[key] = value.strip()
+    return normalized
+
+
 class SQLAlchemyVectorStore(VectorStore):
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -68,11 +88,16 @@ class SQLAlchemyVectorStore(VectorStore):
             chunk.chunk_metadata = dict(record.metadata)
 
     async def search(
-        self, embedding: Sequence[float], *, limit: int
+        self,
+        embedding: Sequence[float],
+        *,
+        limit: int,
+        filters: Mapping[str, str] | None = None,
     ) -> list[VectorSearchResult]:
         if limit <= 0:
             raise ValueError("limit must be greater than zero.")
         query_embedding = _validated_embedding(embedding)
+        metadata_filters = _normalize_filters(filters)
 
         if self.db.bind is not None and self.db.bind.dialect.name == "postgresql":
             distance = ResourceChunk.embedding.cosine_distance(query_embedding)
@@ -86,9 +111,13 @@ class SQLAlchemyVectorStore(VectorStore):
                     distance.label("distance"),
                 )
                 .where(ResourceChunk.embedding.is_not(None))
-                .order_by(distance, ResourceChunk.id)
-                .limit(limit)
             )
+            for filter_name, value in metadata_filters.items():
+                metadata_key = _FILTER_METADATA_KEYS[filter_name]
+                statement = statement.where(
+                    ResourceChunk.chunk_metadata[metadata_key].as_string() == value
+                )
+            statement = statement.order_by(distance, ResourceChunk.id).limit(limit)
             return [
                 VectorSearchResult(
                     chunk_id=str(chunk_id),
@@ -116,6 +145,10 @@ class SQLAlchemyVectorStore(VectorStore):
             for chunk in chunks
             if chunk.embedding is not None
             and len(chunk.embedding) == GEMINI_EMBEDDING_DIMENSIONS
+            and all(
+                (chunk.chunk_metadata or {}).get(_FILTER_METADATA_KEYS[key]) == value
+                for key, value in metadata_filters.items()
+            )
         ]
         scored_chunks.sort(key=lambda result: (result[0], str(result[1].id)))
         return [

@@ -222,15 +222,47 @@ index, and HNSW index schema. Apply it with `alembic upgrade head` after
 configuring `DATABASE_URL` or `SUPABASE_DATABASE_URL`. The migration does not
 connect to Supabase during local tests.
 
-#### Current limitations
+#### Phase 9 baseline limitations
 
 - Existing Phase 8 chunks have no vectors; they must be re-ingested or
   re-embedded before they can be retrieved.
 - Scanned PDFs remain unsupported because OCR is intentionally out of scope.
-- Retrieval uses top-k cosine similarity without a relevance threshold or
-  source-citation response format.
+- Configurable relevance thresholds and source citations are added in
+  Phase 10.
 
-### Phase 10 — Application scaffolding and library experience
+### Phase 10 — RAG quality and AI assistant experience
+
+- [x] Add a configurable top-k and cosine-similarity relevance threshold.
+- [x] Filter retrieval by optional department, semester, and resource type.
+- [x] Return source titles, types, and cited chunks with chatbot responses;
+  persist the cited answer in chat history.
+- [x] Instruct Gemini to use retrieved context only, acknowledge missing
+  information, avoid unsupported claims, and cite supplied titles.
+- [x] Add evaluation tests for relevant/irrelevant results, empty context,
+  citations, metadata filters, and chat-history persistence.
+- [x] Review configuration, errors, safe logging, API schemas, and auth.
+
+The chat request can include optional metadata filters. Retrieval embeds the
+question, searches only matching resource chunks, and keeps results scoring at
+least `RAG_RELEVANCE_THRESHOLD` (default `0.5`), up to `RAG_TOP_K` (default
+`5`). The assistant returns source metadata and exact source-title citations;
+when context is empty or insufficient, its instructions require it to say so.
+These settings are validated at startup and can be set in the backend
+environment. Logs classify provider and database errors without logging
+questions, embeddings, or credentials. FastAPI continues to generate its
+interactive API documentation from request/response schemas.
+
+#### Evaluation boundaries
+
+- Relevance scoring is cosine similarity; the threshold needs calibration
+  against the college's real library corpus.
+- Metadata filters are exact matches and can narrow retrieval further; they
+  do not replace authorization.
+- Existing chunks without embeddings remain excluded until re-embedded.
+- Automated tests mock Gemini and vector search; production Supabase and live
+  Gemini behavior remain to be verified in deployment.
+
+### Phase 11 — Application scaffolding and library experience
 
 - Initialize React.js and Tailwind CSS in `frontend/`.
 - Establish frontend/backend development conventions and API boundaries.

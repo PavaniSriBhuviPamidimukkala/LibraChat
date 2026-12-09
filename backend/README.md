@@ -12,7 +12,7 @@ materials, library guidelines, and academic resources.
 app/
 ├── main.py             FastAPI application and root health endpoint
 ├── core/               Application configuration
-├── routes/             API route modules for auth, chatbot, and books
+├── routes/             API route modules for auth, chatbot, books, and resources
 ├── models/             SQLAlchemy library and user models
 ├── schemas/            Request and response validation
 ├── services/           Authentication, catalog, and Gemini logic
@@ -20,9 +20,9 @@ app/
 ├── alembic/            Versioned database migrations
 ├── authentication/     Password, JWT, and authorization helpers
 ├── document_processing/ PDF extraction and text preparation
-├── rag/                Chunking and retrieval pipeline foundation
+├── rag/                Chunking and metadata-aware retrieval
 ├── embeddings/         Gemini embedding service
-└── vector_store/       Future vector-store protocol
+└── vector_store/       pgvector and SQLite vector-store implementation
 ```
 
 The API provides `GET /`, which returns:
@@ -85,23 +85,31 @@ is at `http://127.0.0.1:8000/docs`.
 ## Chatbot
 
 - `POST /chatbot/query` requires a valid bearer JWT.
-- The Gemini service applies LibraChat's library-only system instructions and
-  saves successful answers to the authenticated user's chat history.
+- The endpoint supports optional `department`, `semester`, and
+  `resource_type` filters.
+- It retrieves up to `RAG_TOP_K` chunks and excludes results below
+  `RAG_RELEVANCE_THRESHOLD`, both configurable in `backend/.env`.
+- Responses include source title, type, and retrieved chunk. Successful
+  answers and source citations are saved to the authenticated user's chat
+  history.
+- Gemini is instructed to answer only from retrieved library context, state
+  when it is insufficient, and cite supplied source titles.
 - Set `GEMINI_API_KEY` in `backend/.env`; missing configuration returns a
   service-unavailable response.
-- Questions are checked for empty input, but responses are not grounded in
-  college-specific content yet. The retrieval hook currently returns no
-  context because no vector store is configured.
 
-## RAG foundation
+## RAG and vector search
 
-- `document_processing/` prepares cleaned text; PDF extraction is a
-  placeholder.
+- `document_processing/` extracts text from PDFs and prepares cleaned text;
+  scanned PDFs are not OCR-processed.
 - `rag/chunking.py` splits prepared text into overlapping character chunks.
-- `embeddings/` provides Gemini embedding calls, but the chat flow does not
-  invoke them until a vector store is configured.
-- `vector_store/` defines an async interface only; no pgvector or external
-  vector database is installed or connected.
+- `embeddings/` creates 768-dimensional Gemini embeddings for documents and
+  queries.
+- `vector_store/` persists vectors in PostgreSQL pgvector and uses cosine
+  similarity against JSON-backed vectors for local SQLite development.
+- PostgreSQL migrations enable pgvector and create an HNSW cosine index.
+  Apply pending migrations with `alembic upgrade head`.
+- Existing Phase 8 chunks have no vectors; re-embed or re-upload them before
+  they can be retrieved.
 
 ## Library APIs
 
@@ -112,6 +120,9 @@ is at `http://127.0.0.1:8000/docs`.
 
 Book and resource data is stored in the local SQLAlchemy-backed database for
 development. Search supports title, author, department, and semester filters.
+Resource uploads remain admin-only; chatbot requests require an authenticated
+student or admin account. Embeddings are not exposed through API response
+schemas.
 
 ## Database migrations
 
@@ -124,7 +135,9 @@ alembic upgrade head
 
 For a fresh database, apply the checked-in initial migration with
 `alembic upgrade head`. Review each generated migration before applying it.
-The initial migration creates the users, books, resources, and chat-history
-tables. Application startup only initializes tables automatically for SQLite;
-PostgreSQL schemas are managed by Alembic. Supabase connectivity must be tested
-with project credentials in the deployment environment.
+The migration history creates users, books, resources, chat history, resource
+chunks, and pgvector columns/indexes. Application startup only initializes
+tables automatically for SQLite; PostgreSQL schemas are managed by Alembic.
+The migration can be checked locally with SQLite; Supabase connectivity and
+pgvector extension availability must be verified in the deployment
+environment.
