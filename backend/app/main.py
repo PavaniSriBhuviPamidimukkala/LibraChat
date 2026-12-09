@@ -1,6 +1,19 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="LibraChat Backend")
+from app.database.database import initialize_local_database
+from app.routes.auth import router as auth_router
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_local_database()
+    yield
+
+
+app = FastAPI(title="LibraChat Backend", lifespan=lifespan)
+app.include_router(auth_router)
 
 
 @app.get("/")

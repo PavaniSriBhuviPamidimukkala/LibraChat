@@ -26,18 +26,21 @@
 - [x] Relate chat history to its user; keep books and resources as independent
   library catalog records.
 
-### Phase 3 — Database integration
+### Phase 3 — Authentication and authorization
+
+- [x] Hash and verify passwords with bcrypt.
+- [x] Add expiring JWT access tokens and authenticated-user dependencies.
+- [x] Restrict public registration to student accounts.
+- [x] Add reusable student/admin authorization dependencies.
+- [x] Provide register and login endpoints using the existing SQLAlchemy user
+  model.
+
+### Phase 4 — Database integration
 
 - Configure the Supabase PostgreSQL connection using a local environment
   variable.
-- Add session lifecycle management, migrations, and database connectivity
-  checks.
+- Add migrations and database connectivity checks.
 - Verify model metadata against the intended PostgreSQL schema.
-
-### Phase 4 — Authentication and roles
-
-- Implement JWT authentication.
-- Define student and administrator permissions and protected API routes.
 
 ### Phase 5 — Application scaffolding and library experience
 

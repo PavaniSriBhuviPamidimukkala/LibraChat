@@ -4,3 +4,5 @@ python-dotenv
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]>=3.1
 email-validator>=2.0
+bcrypt>=4.0
+PyJWT>=2.8

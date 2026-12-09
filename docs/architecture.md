@@ -8,10 +8,9 @@ books, syllabi, reference materials, library guidelines, and academic
 resources.
 
 This document describes the intended architecture. The current backend
-foundation includes a FastAPI health endpoint, SQLAlchemy model definitions,
-Pydantic validation schemas, and environment-driven database configuration.
-The database engine is not created unless explicitly requested, and no
-Supabase connection is established.
+includes a FastAPI health endpoint, SQLAlchemy models and Pydantic schemas,
+bcrypt/JWT authentication, and role authorization. Local development uses
+SQLite; Supabase PostgreSQL is not configured or contacted.
 
 ## Planned components
 
@@ -21,10 +20,11 @@ Supabase connection is established.
   models, schemas, services, database, and authentication packages.
 - **Database layer:** SQLAlchemy models represent users, books, resources, and
   chat history. Chat history belongs to a user; catalog records are independent.
-- **Database:** Supabase PostgreSQL for users, books, resources, and chat
-  history.
-- **Authentication:** JWT-based authentication for student and administrator
-  roles.
+  SQLite tables are initialized for local development; PostgreSQL migrations
+  and Supabase connectivity remain future work.
+- **Authentication:** bcrypt password hashes, expiring JWT access tokens, and
+  database-backed role checks. Public registration creates student accounts;
+  administrator accounts must be provisioned outside public registration.
 - **AI:** Google Gemini API, with a future retrieval-augmented generation
   (RAG) layer to ground responses in approved library content.
 
@@ -38,8 +38,8 @@ Supabase connection is established.
    library-scoped response.
 5. The backend returns the response to the frontend.
 
-The steps above are a target design; authentication, database connectivity,
-persistence, and AI integration are not implemented yet.
+The steps above are a target design; Supabase connectivity and AI integration
+are not implemented yet. Authentication currently uses the local database.
 
 ## Current backend endpoint
 

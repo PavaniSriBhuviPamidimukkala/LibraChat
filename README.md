@@ -14,6 +14,7 @@ intended to be a general-purpose chatbot.
   guidelines.
 - Provide separate student and administrator experiences.
 - Restrict assistant answers to library-related information.
+- Register student accounts and authenticate with expiring JWT access tokens.
 
 ### Phase 1
 
@@ -24,8 +25,10 @@ intended to be a general-purpose chatbot.
 
 - **Frontend:** React.js and Tailwind CSS (planned)
 - **Backend:** FastAPI
-- **Database:** Supabase PostgreSQL (planned)
-- **Authentication:** JWT (planned)
+- **Database:** SQLAlchemy models with local SQLite for authentication;
+  Supabase PostgreSQL integration is planned.
+- **Authentication:** bcrypt password hashing and JWT authentication are
+  implemented in the backend.
 - **AI:** Google Gemini API (planned)
 - **Future architecture:** Retrieval-augmented generation (RAG)
 
@@ -55,14 +58,17 @@ On Windows PowerShell, activate the environment with:
 backend\.venv\Scripts\Activate.ps1
 ```
 
-Start the development server from the `backend/` directory:
+Configure a private JWT secret (at least 32 bytes) in `backend/.env` before
+using authentication. The local database defaults to SQLite; Supabase is not
+connected. Start the server from the `backend/` directory:
 
 ```bash
 cd backend
 uvicorn app.main:app --reload
 ```
 
-The root endpoint returns the plain-text response `LibraChat Backend Running`.
+The root endpoint returns the JSON response
+`{"message": "LibraChat Backend Running"}`.
 The FastAPI interactive API documentation is available at
 `http://127.0.0.1:8000/docs`.
 
@@ -73,13 +79,12 @@ a runnable React application.
 
 1. **Project foundation:** Create the repository structure, backend health
    endpoint, and initial documentation.
-2. **Application scaffolding:** Initialize the React/Tailwind frontend and
-   establish backend API conventions.
-3. **Library data foundation:** Design and connect the Supabase schema for
-   users, books, resources, and chat history.
-4. **Authentication and roles:** Add JWT-based student and administrator
-   access.
-5. **Library experience:** Build the student/admin dashboards and chat
-   interface, grounded in library data.
+2. **Database design preparation:** Define SQLAlchemy models and Pydantic
+   schemas for users, books, resources, and chat history.
+3. **Authentication and authorization:** Add bcrypt/JWT authentication and
+   student/admin role checks.
+4. **Database integration:** Connect Supabase PostgreSQL and add migrations.
+5. **Application and library experience:** Initialize React/Tailwind and build
+   student/admin dashboards and the library chat interface.
 6. **AI and retrieval:** Integrate Gemini and add a RAG pipeline so responses
    stay grounded in approved library materials.

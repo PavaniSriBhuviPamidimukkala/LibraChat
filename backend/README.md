@@ -13,21 +13,21 @@ app/
 ├── main.py             FastAPI application and root health endpoint
 ├── core/               Application configuration
 ├── routes/             API route modules for auth, chatbot, and books
-├── models/             Future data models
-├── schemas/            Future request and response schemas
-├── services/           Future application/business logic
-├── database/           Future database integration
-└── authentication/     Future authentication implementation
+├── models/             SQLAlchemy library and user models
+├── schemas/            Request and response validation
+├── services/           Authentication workflows
+├── database/           SQLAlchemy engine and session dependencies
+└── authentication/     Password, JWT, and authorization helpers
 ```
 
-The current implementation only provides `GET /`, which returns:
+The API provides `GET /`, which returns:
 
 ```json
 {"message": "LibraChat Backend Running"}
 ```
 
-Database connectivity, authentication, and AI integrations are not
-implemented.
+Authentication endpoints use the local SQLite database by default. Supabase
+is not configured or contacted. AI integrations are not implemented.
 
 ## Install dependencies
 
@@ -46,9 +46,18 @@ On Windows PowerShell, activate it with:
 backend\.venv\Scripts\Activate.ps1
 ```
 
-## Run the server
+## Configure and run
 
-From the repository root:
+Copy the example configuration and set a private JWT secret (at least 32
+bytes). Keep `.env` out of source control:
+
+```bash
+cp backend/.env.example backend/.env
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Set the generated value as `JWT_SECRET` in `backend/.env`, then run from the
+repository root:
 
 ```bash
 cd backend
@@ -58,8 +67,13 @@ uvicorn app.main:app --reload
 The API is available at `http://127.0.0.1:8000`; interactive documentation
 is at `http://127.0.0.1:8000/docs`.
 
-## Environment variables
+## Authentication
 
-Copy `.env.example` to `.env` to prepare local configuration. The example
-contains empty placeholders only. `app/core/config.py` loads the backend
-`.env` file when present and reads these values from the environment.
+- `POST /auth/register` creates a student account.
+- `POST /auth/login` verifies credentials and returns a short-lived JWT.
+- Protected routes can use role dependencies from
+  `app/authentication/dependencies.py`.
+
+The local SQLite schema is initialized for development. Configuring a
+PostgreSQL URL does not create tables or establish a connection at startup;
+database migrations and Supabase integration remain future work.

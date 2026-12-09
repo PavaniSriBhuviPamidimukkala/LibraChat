@@ -2,17 +2,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 UserRole = Literal["student", "admin"]
-
-
-class UserCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    email: EmailStr
-    password: SecretStr = Field(min_length=1, max_length=128)
-    role: UserRole
-    department: str | None = Field(default=None, max_length=255)
 
 
 class UserRead(BaseModel):
