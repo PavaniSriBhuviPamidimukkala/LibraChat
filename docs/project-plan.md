@@ -129,7 +129,48 @@ remains limited to local development.
 The migration and service layer are verified against local SQLite. Live
 Supabase connectivity remains to be verified using deployment credentials.
 
-### Phase 7 — Application scaffolding and library experience
+### Phase 7 — RAG architecture foundation
+
+- [x] Add document extraction, cleaning, and preparation interfaces.
+- [x] Add configurable character-based text chunking with overlap.
+- [x] Prepare Gemini document/query embedding functions without making API
+  calls during development.
+- [x] Define a vector-store protocol without selecting or installing a vector
+  database.
+- [x] Add a retrieval hook to the Gemini chat flow.
+
+#### RAG architecture
+
+The planned ingestion path is document extraction → text cleaning and
+preparation → chunking → Gemini embeddings → vector-store upsert. At query
+time, the system will embed the question, search the vector store, and pass
+relevant chunks to Gemini as library context.
+
+#### Current data flow
+
+The chat route calls the retrieval hook before Gemini. Since no vector store is
+configured, retrieval currently returns no chunks and the existing Gemini
+question/answer path remains active. Gemini can accept optional retrieved
+context when a store is added later.
+
+#### Boundaries and limitations
+
+- PDF extraction is a placeholder; no PDF parser or document ingestion is
+  installed.
+- Chunking uses character limits rather than tokenizer-based limits.
+- Embedding functions are available but not invoked by the current chat flow.
+- The vector-store protocol has no implementation; no pgvector/Supabase Vector
+  connection is created.
+- Responses are not grounded in college-specific library data until indexing
+  and retrieval are implemented.
+
+### Phase 8 — Retrieval-augmented generation
+
+- Add a RAG pipeline over approved library materials.
+- Validate that answers remain grounded in library-related information and
+  handle unsupported questions appropriately.
+
+### Phase 9 — Application scaffolding and library experience
 
 - Initialize React.js and Tailwind CSS in `frontend/`.
 - Establish frontend/backend development conventions and API boundaries.
@@ -137,9 +178,3 @@ Supabase connectivity remains to be verified using deployment credentials.
 - Build the landing page, student and administrator login flows, dashboards,
   and library chat interface.
 - Add library search and resource-management workflows.
-
-### Phase 8 — Retrieval-augmented generation
-
-- Add a RAG pipeline over approved library materials.
-- Validate that answers remain grounded in library-related information and
-  handle unsupported questions appropriately.

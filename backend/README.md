@@ -19,9 +19,10 @@ app/
 ├── database/           SQLAlchemy engine and session dependencies
 ├── alembic/            Versioned database migrations
 ├── authentication/     Password, JWT, and authorization helpers
-├── rag/                Future retrieval pipeline (documentation only)
-├── embeddings/         Future embedding generation (documentation only)
-└── vector_store/       Future vector index (documentation only)
+├── document_processing/ PDF extraction and text preparation
+├── rag/                Chunking and retrieval pipeline foundation
+├── embeddings/         Gemini embedding service
+└── vector_store/       Future vector-store protocol
 ```
 
 The API provides `GET /`, which returns:
@@ -89,7 +90,18 @@ is at `http://127.0.0.1:8000/docs`.
 - Set `GEMINI_API_KEY` in `backend/.env`; missing configuration returns a
   service-unavailable response.
 - Questions are checked for empty input, but responses are not grounded in
-  college-specific content until a future RAG phase.
+  college-specific content yet. The retrieval hook currently returns no
+  context because no vector store is configured.
+
+## RAG foundation
+
+- `document_processing/` prepares cleaned text; PDF extraction is a
+  placeholder.
+- `rag/chunking.py` splits prepared text into overlapping character chunks.
+- `embeddings/` provides Gemini embedding calls, but the chat flow does not
+  invoke them until a vector store is configured.
+- `vector_store/` defines an async interface only; no pgvector or external
+  vector database is installed or connected.
 
 ## Library APIs
 

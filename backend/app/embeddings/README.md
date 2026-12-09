@@ -1,7 +1,8 @@
 # Embeddings Preparation
 
-This package is reserved for future embedding generation and model
-configuration for approved library materials.
+This package contains an asynchronous Gemini embedding service interface for
+document and query embeddings. It uses the configured Gemini client and
+embedding model.
 
-No embedding model, API calls, or vector generation is implemented in this
-phase.
+No embedding API call is made unless the service is explicitly invoked. The
+current chat flow does not invoke it because no vector store is configured.

@@ -8,6 +8,7 @@ from app.authentication.dependencies import get_current_user
 from app.database.database import get_db
 from app.models.chat_history import ChatHistory
 from app.models.user import User
+from app.rag.retrieval import retrieve_context
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.gemini_service import (
     GeminiConfigurationError,
@@ -25,7 +26,11 @@ async def query_chatbot(
     db: Annotated[Session, Depends(get_db)],
 ) -> ChatResponse:
     try:
-        answer = await generate_answer(payload.question)
+        retrieved_chunks = await retrieve_context(payload.question)
+        answer = await generate_answer(
+            payload.question,
+            context=[chunk.text for chunk in retrieved_chunks],
+        )
     except GeminiConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

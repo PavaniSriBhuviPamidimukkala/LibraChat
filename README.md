@@ -90,7 +90,9 @@ a runnable React application.
    preparation placeholders.
 6. **Database integration:** Configure Supabase PostgreSQL and apply Alembic
    migrations.
-7. **Application and library experience:** Initialize React/Tailwind and build
-   student/admin dashboards and the library chat interface.
+7. **RAG architecture foundation:** Prepare document processing, chunking,
+   Gemini embeddings, retrieval, and a vector-store interface.
 8. **Retrieval-augmented generation:** Ground responses in approved library
    materials.
+9. **Application and library experience:** Initialize React/Tailwind and build
+   student/admin dashboards and the library chat interface.

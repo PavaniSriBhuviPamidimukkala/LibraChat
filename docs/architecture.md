@@ -40,14 +40,17 @@ managed with Alembic migrations.
 
 1. An authenticated user submits a question to `POST /chatbot/query`.
 2. The backend validates the JWT and associates the request with its user.
-3. The Gemini service applies library-only instructions and generates a
-   response.
-4. The backend stores the question and answer in chat history, then returns
+3. The route calls the retrieval hook. It currently returns no chunks because
+   no vector store is configured.
+4. The Gemini service applies library-only instructions and generates a
+   response, optionally using retrieved context when available.
+5. The backend stores the question and answer in chat history, then returns
    the answer.
 
-The current Gemini integration does not use RAG or retrieve college-specific
-catalog, syllabus, or guideline content. Live Supabase connectivity must be
-verified in the deployment environment.
+The current retrieval hook is a placeholder and does not retrieve
+college-specific catalog, syllabus, or guideline content. PDF extraction,
+document ingestion, and vector indexing are not implemented. Live Supabase
+connectivity must be verified in the deployment environment.
 
 ## Library API access
 
@@ -55,8 +58,10 @@ verified in the deployment environment.
 - Admins can create, update, and delete books, and create or update resources.
 - Role checks use the existing JWT-backed user lookup.
 
-The `rag/`, `embeddings/`, and `vector_store/` directories are documentation
-placeholders only; no vector store or embedding system is implemented.
+The `rag/`, `embeddings/`, `document_processing/`, and `vector_store/`
+packages separate future ingestion, chunking, embedding, retrieval, and
+storage responsibilities. The Gemini embedding service and vector-store
+protocol are prepared, but no vector store is configured or queried.
 
 ## Current backend endpoint
 
