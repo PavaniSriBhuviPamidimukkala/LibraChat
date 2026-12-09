@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.authentication.dependencies import get_current_user
 from app.database.database import get_db
+from app.embeddings.embedding_service import EmbeddingServiceError
 from app.models.chat_history import ChatHistory
 from app.models.user import User
 from app.rag.retrieval import retrieve_context
@@ -26,20 +27,39 @@ async def query_chatbot(
     db: Annotated[Session, Depends(get_db)],
 ) -> ChatResponse:
     try:
-        retrieved_chunks = await retrieve_context(payload.question)
+        retrieved_chunks = await retrieve_context(payload.question, db=db)
         answer = await generate_answer(
             payload.question,
-            context=[chunk.text for chunk in retrieved_chunks],
+            context=[
+                "\n".join(
+                    (
+                        f"Title: {chunk.metadata.get('title', 'Library resource')}",
+                        f"Department: {chunk.metadata.get('department', 'Not specified')}",
+                        f"Content: {chunk.text}",
+                    )
+                )
+                for chunk in retrieved_chunks
+            ],
         )
     except GeminiConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Gemini is not configured.",
         ) from exc
+    except EmbeddingServiceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gemini could not create a query embedding.",
+        ) from exc
     except GeminiServiceError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Gemini could not process the question.",
+        ) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Library knowledge retrieval is unavailable.",
         ) from exc
 
     history = ChatHistory(

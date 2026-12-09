@@ -1,9 +1,10 @@
+import math
 from collections.abc import Sequence
 
 import httpx2
 from google.genai import errors, types
 
-from app.core.config import GEMINI_EMBEDDING_MODEL
+from app.core.config import GEMINI_EMBEDDING_DIMENSIONS, GEMINI_EMBEDDING_MODEL
 from app.services.gemini_service import get_gemini_client
 
 _EMBEDDING_BATCH_SIZE = 32
@@ -26,14 +27,20 @@ async def _embed_texts(
         response = await client.aio.models.embed_content(
             model=GEMINI_EMBEDDING_MODEL,
             contents=list(texts),
-            config=types.EmbedContentConfig(task_type=task_type),
+            config=types.EmbedContentConfig(
+                task_type=task_type,
+                output_dimensionality=GEMINI_EMBEDDING_DIMENSIONS,
+            ),
         )
     except (errors.APIError, httpx2.HTTPError, TimeoutError) as exc:
         raise EmbeddingServiceError("Gemini could not create embeddings.") from exc
 
     embeddings = response.embeddings or []
     if len(embeddings) != len(texts) or any(
-        not embedding.values for embedding in embeddings
+        not embedding.values
+        or len(embedding.values) != GEMINI_EMBEDDING_DIMENSIONS
+        or not all(math.isfinite(float(value)) for value in embedding.values)
+        for embedding in embeddings
     ):
         raise EmbeddingServiceError("Gemini returned incomplete embeddings.")
     return [list(embedding.values) for embedding in embeddings]

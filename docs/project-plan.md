@@ -146,31 +146,26 @@ preparation → chunking → Gemini embeddings → vector-store upsert. At query
 time, the system will embed the question, search the vector store, and pass
 relevant chunks to Gemini as library context.
 
-#### Current data flow
+#### Phase 7 baseline
 
-The chat route calls the retrieval hook before Gemini. Since no vector store is
-configured, retrieval currently returns no chunks and the existing Gemini
-question/answer path remains active. Gemini can accept optional retrieved
-context when a store is added later.
+Phase 7 established the retrieval interfaces and optional context support.
+Phase 9 connects these interfaces to persistent vector storage and makes
+retrieved context part of the chat request flow.
 
 #### Boundaries and limitations
 
 - Phase 8 adds text-based PDF extraction and ingestion; scanned PDFs are not
   OCR-processed.
 - Chunking uses character limits rather than tokenizer-based limits.
-- Ingestion generates embeddings but does not persist them, and chat does not
-  yet use them for retrieval.
-- The vector-store protocol has no implementation; no pgvector/Supabase Vector
-  connection is created.
-- Responses are not grounded in college-specific library data until indexing
-  and retrieval are implemented.
+- Embedding persistence and retrieval are implemented in Phase 9.
+- Responses can use ingested library content; unindexed resources and
+  documents without extracted text are not retrievable.
 
 ### Phase 8 — Document intelligence and knowledge ingestion
 
 - [x] Add an admin-only PDF upload endpoint with required resource metadata.
 - [x] Extract, clean, and prepare PDF text, then split it into reusable chunks.
-- [x] Generate Gemini document embeddings during ingestion without persisting
-  vector values or connecting a vector store.
+- [x] Generate Gemini document embeddings in preparation for vector indexing.
 - [x] Persist resource metadata, extracted text, and chunks using SQLAlchemy.
 - [x] Add an Alembic migration for resource metadata and `resource_chunks`.
 
@@ -183,8 +178,8 @@ context when a store is added later.
    rejects encrypted/oversized documents, and extracts text with PyMuPDF.
 3. Extracted text is cleaned, prepared, and split into overlapping chunks.
    PDFs without extractable text are rejected; OCR is not performed.
-4. Gemini generates document embeddings. Their values are discarded; each
-   chunk is persisted with a null `embedding_placeholder`.
+4. Gemini generates document embeddings; Phase 9 stores them with their chunk
+   text and resource metadata in the vector store.
 5. The resource and its chunks are committed together. The original PDF file
    is not retained; extracted text and its metadata are stored in the database.
 
@@ -194,15 +189,46 @@ context when a store is added later.
 - Students and admins retain read access to resources.
 - The upload route bounds request reads and reports invalid PDFs, missing
   Gemini configuration, provider failures, and database failures explicitly.
-- No vector database is installed or queried. Uploaded chunks do not yet
-  participate in chatbot retrieval.
+- Vector storage and retrieval are implemented in Phase 9.
 
 ### Phase 9 — Retrieval-augmented generation
 
-- Add a RAG pipeline over approved library materials and persist/use embeddings
-  with a selected vector store.
-- Validate that answers remain grounded in library materials and handle
-  unsupported questions appropriately.
+- [x] Add pgvector support for Supabase PostgreSQL with a JSON-backed SQLite
+  development implementation.
+- [x] Persist chunk embeddings, chunk indices, and resource metadata on
+  `resource_chunks`; use a cosine-distance HNSW index in PostgreSQL.
+- [x] Embed chat queries, retrieve the top five similar chunks, and pass their
+  text and source metadata to Gemini before saving chat history.
+- [x] Keep upload admin-only, chatbot access authenticated, and embeddings out
+  of API responses.
+
+#### Vector architecture and flow
+
+The existing `resource_chunks` table is the vector record: it links each
+`chunk_id` to its `resource_id`, text, 768-dimensional embedding, chunk index,
+and JSON metadata. PostgreSQL uses the pgvector `vector(768)` type and an HNSW
+cosine index. Local SQLite stores vectors as JSON and uses an in-process cosine
+similarity fallback.
+
+Ingestion now embeds chunks and writes the resource, chunks, metadata, and
+vectors in one SQLAlchemy transaction. At chat time, LibraChat embeds the
+question, searches for the five nearest vectors, passes relevant text and
+resource metadata to Gemini, and stores the answer in chat history. If the
+Gemini embedding service is unavailable, the chatbot reports an explicit
+upstream error rather than silently skipping retrieval.
+
+The Phase 9 migration enables pgvector and adds the vector, metadata, chunk
+index, and HNSW index schema. Apply it with `alembic upgrade head` after
+configuring `DATABASE_URL` or `SUPABASE_DATABASE_URL`. The migration does not
+connect to Supabase during local tests.
+
+#### Current limitations
+
+- Existing Phase 8 chunks have no vectors; they must be re-ingested or
+  re-embedded before they can be retrieved.
+- Scanned PDFs remain unsupported because OCR is intentionally out of scope.
+- Retrieval uses top-k cosine similarity without a relevance threshold or
+  source-citation response format.
 
 ### Phase 10 — Application scaffolding and library experience
 

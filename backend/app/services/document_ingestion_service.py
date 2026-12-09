@@ -1,8 +1,10 @@
+import math
 from uuid import UUID, uuid4
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.config import GEMINI_EMBEDDING_DIMENSIONS
 from app.embeddings.embedding_service import embed_documents
 from app.document_processing.extractor import (
     MAX_EXTRACTED_TEXT_CHARS,
@@ -12,6 +14,8 @@ from app.document_processing.extractor import (
 )
 from app.models.resource import Resource, ResourceChunk
 from app.rag.chunking import chunk_text
+from app.vector_store.sqlalchemy_store import SQLAlchemyVectorStore
+from app.vector_store.store import VectorRecord
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_DOCUMENT_CHUNKS = 500
@@ -72,7 +76,11 @@ async def ingest_pdf(
         raise DocumentTooLargeError("PDF produces too many text chunks.")
 
     embeddings = await embed_documents(chunks)
-    if len(embeddings) != len(chunks):
+    if len(embeddings) != len(chunks) or any(
+        len(embedding) != GEMINI_EMBEDDING_DIMENSIONS
+        or not all(math.isfinite(value) for value in embedding)
+        for embedding in embeddings
+    ):
         raise DocumentIngestionError("Gemini returned incomplete embeddings.")
 
     resource = Resource(
@@ -86,15 +94,36 @@ async def ingest_pdf(
     )
     resource_chunks = [
         ResourceChunk(
+            id=uuid4(),
+            chunk_index=index,
             chunk_text=chunk,
-            embedding_placeholder=None,
         )
-        for chunk in chunks
+        for index, chunk in enumerate(chunks)
     ]
     resource.chunks.extend(resource_chunks)
+    records = [
+        VectorRecord(
+            chunk_id=str(resource_chunk.id),
+            document_id=str(resource_id),
+            chunk_index=index,
+            text=chunk,
+            embedding=embeddings[index],
+            metadata={
+                "title": title,
+                "department": department,
+                "semester": semester,
+                "type": resource_type,
+            },
+        )
+        for index, (chunk, resource_chunk) in enumerate(
+            zip(chunks, resource_chunks, strict=True)
+        )
+    ]
 
     try:
         db.add(resource)
+        db.flush()
+        await SQLAlchemyVectorStore(db).upsert(records)
         db.commit()
         db.refresh(resource)
     except SQLAlchemyError as exc:
