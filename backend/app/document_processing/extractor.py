@@ -2,6 +2,11 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Mapping
 
+import pymupdf
+
+MAX_PDF_PAGES = 1000
+MAX_EXTRACTED_TEXT_CHARS = 400_000
+
 
 @dataclass(frozen=True)
 class PreparedDocument:
@@ -11,10 +16,39 @@ class PreparedDocument:
     metadata: Mapping[str, str]
 
 
+class PDFProcessingError(ValueError):
+    pass
+
+
+class PDFSizeLimitError(PDFProcessingError):
+    pass
+
+
 def extract_pdf_text(pdf_data: bytes) -> str:
     if not pdf_data:
-        raise ValueError("PDF content must not be empty.")
-    raise NotImplementedError("PDF text extraction is not implemented yet.")
+        raise PDFProcessingError("PDF content must not be empty.")
+    if b"%PDF-" not in pdf_data[:1024]:
+        raise PDFProcessingError("Uploaded file is not a valid PDF.")
+
+    try:
+        with pymupdf.open(stream=pdf_data, filetype="pdf") as document:
+            if document.needs_pass:
+                raise PDFProcessingError("Password-protected PDFs are not supported.")
+            if document.page_count > MAX_PDF_PAGES:
+                raise PDFSizeLimitError("PDF exceeds the page limit.")
+
+            page_text = []
+            text_size = 0
+            for page in document:
+                text = page.get_text("text")
+                text_size += len(text)
+                if text_size > MAX_EXTRACTED_TEXT_CHARS:
+                    raise PDFSizeLimitError("Extracted text exceeds the size limit.")
+                page_text.append(text)
+    except (pymupdf.FileDataError, pymupdf.EmptyFileError, RuntimeError) as exc:
+        raise PDFProcessingError("Unable to extract text from this PDF.") from exc
+
+    return "\n\n".join(page_text)
 
 
 def clean_text(text: str) -> str:

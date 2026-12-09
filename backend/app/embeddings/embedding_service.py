@@ -6,6 +6,8 @@ from google.genai import errors, types
 from app.core.config import GEMINI_EMBEDDING_MODEL
 from app.services.gemini_service import get_gemini_client
 
+_EMBEDDING_BATCH_SIZE = 32
+
 
 class EmbeddingServiceError(RuntimeError):
     pass
@@ -38,7 +40,11 @@ async def _embed_texts(
 
 
 async def embed_documents(texts: Sequence[str]) -> list[list[float]]:
-    return await _embed_texts(texts, task_type="RETRIEVAL_DOCUMENT")
+    embeddings: list[list[float]] = []
+    for start in range(0, len(texts), _EMBEDDING_BATCH_SIZE):
+        batch = texts[start : start + _EMBEDDING_BATCH_SIZE]
+        embeddings.extend(await _embed_texts(batch, task_type="RETRIEVAL_DOCUMENT"))
+    return embeddings
 
 
 async def embed_query(text: str) -> list[float]:

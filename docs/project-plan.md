@@ -155,22 +155,56 @@ context when a store is added later.
 
 #### Boundaries and limitations
 
-- PDF extraction is a placeholder; no PDF parser or document ingestion is
-  installed.
+- Phase 8 adds text-based PDF extraction and ingestion; scanned PDFs are not
+  OCR-processed.
 - Chunking uses character limits rather than tokenizer-based limits.
-- Embedding functions are available but not invoked by the current chat flow.
+- Ingestion generates embeddings but does not persist them, and chat does not
+  yet use them for retrieval.
 - The vector-store protocol has no implementation; no pgvector/Supabase Vector
   connection is created.
 - Responses are not grounded in college-specific library data until indexing
   and retrieval are implemented.
 
-### Phase 8 — Retrieval-augmented generation
+### Phase 8 — Document intelligence and knowledge ingestion
 
-- Add a RAG pipeline over approved library materials.
-- Validate that answers remain grounded in library-related information and
-  handle unsupported questions appropriately.
+- [x] Add an admin-only PDF upload endpoint with required resource metadata.
+- [x] Extract, clean, and prepare PDF text, then split it into reusable chunks.
+- [x] Generate Gemini document embeddings during ingestion without persisting
+  vector values or connecting a vector store.
+- [x] Persist resource metadata, extracted text, and chunks using SQLAlchemy.
+- [x] Add an Alembic migration for resource metadata and `resource_chunks`.
 
-### Phase 9 — Application scaffolding and library experience
+#### Upload and processing flow
+
+1. An administrator submits a PDF and its title, department, semester, and
+   resource type to `POST /resources/upload`.
+2. The API checks the declared content type and enforces a 10 MB limit while
+   reading the upload. The processing service verifies the PDF signature,
+   rejects encrypted/oversized documents, and extracts text with PyMuPDF.
+3. Extracted text is cleaned, prepared, and split into overlapping chunks.
+   PDFs without extractable text are rejected; OCR is not performed.
+4. Gemini generates document embeddings. Their values are discarded; each
+   chunk is persisted with a null `embedding_placeholder`.
+5. The resource and its chunks are committed together. The original PDF file
+   is not retained; extracted text and its metadata are stored in the database.
+
+#### Authorization and limits
+
+- Uploads and resource management require an authenticated admin JWT.
+- Students and admins retain read access to resources.
+- The upload route bounds request reads and reports invalid PDFs, missing
+  Gemini configuration, provider failures, and database failures explicitly.
+- No vector database is installed or queried. Uploaded chunks do not yet
+  participate in chatbot retrieval.
+
+### Phase 9 — Retrieval-augmented generation
+
+- Add a RAG pipeline over approved library materials and persist/use embeddings
+  with a selected vector store.
+- Validate that answers remain grounded in library materials and handle
+  unsupported questions appropriately.
+
+### Phase 10 — Application scaffolding and library experience
 
 - Initialize React.js and Tailwind CSS in `frontend/`.
 - Establish frontend/backend development conventions and API boundaries.

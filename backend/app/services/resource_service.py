@@ -28,8 +28,13 @@ def list_resources(db: Session, *, limit: int, offset: int) -> list[Resource]:
     return list(db.scalars(statement))
 
 
-def create_resource(db: Session, payload: ResourceCreate) -> Resource:
-    resource = Resource(**_resource_values(payload))
+def create_resource(
+    db: Session,
+    payload: ResourceCreate,
+    *,
+    uploaded_by: UUID | None = None,
+) -> Resource:
+    resource = Resource(**_resource_values(payload), uploaded_by=uploaded_by)
     db.add(resource)
     db.commit()
     db.refresh(resource)
