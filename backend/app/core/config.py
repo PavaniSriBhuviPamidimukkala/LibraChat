@@ -18,11 +18,16 @@ RAG_RELEVANCE_THRESHOLD = float(os.getenv("RAG_RELEVANCE_THRESHOLD", "0.5"))
 RAG_REEMBED_BATCH_SIZE = int(os.getenv("RAG_REEMBED_BATCH_SIZE", "32"))
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
-CORS_ORIGINS = tuple(
+REQUIRED_CORS_ORIGINS = (
+    "https://libra-chat.vercel.app",
+    "https://libra-chat-7jlz00p4p-stats-ai.vercel.app",
+)
+CONFIGURED_CORS_ORIGINS = tuple(
     origin.strip().rstrip("/")
     for origin in os.getenv("CORS_ORIGINS", "").split(",")
     if origin.strip()
 )
+CORS_ORIGINS = tuple(dict.fromkeys((*REQUIRED_CORS_ORIGINS, *CONFIGURED_CORS_ORIGINS)))
 
 if not 1 <= RAG_TOP_K <= 50:
     raise ValueError("RAG_TOP_K must be between 1 and 50.")

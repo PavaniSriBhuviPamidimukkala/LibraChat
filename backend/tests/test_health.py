@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-from app.core.config import CORS_ORIGINS
+from app.core.config import CORS_ORIGINS, REQUIRED_CORS_ORIGINS
 from app.main import app, lifespan
 
 
@@ -46,15 +46,53 @@ class HealthTests(unittest.TestCase):
         self.assertNotIn("private details", response.text)
 
     def test_cors_is_restricted_to_explicit_configured_origins(self) -> None:
-        cors = next(
+        cors_middlewares = [
             middleware
             for middleware in app.user_middleware
             if middleware.cls is CORSMiddleware
-        )
+        ]
 
+        self.assertEqual(len(cors_middlewares), 1)
+        cors = cors_middlewares[0]
         self.assertEqual(cors.kwargs["allow_origins"], list(CORS_ORIGINS))
-        self.assertFalse(cors.kwargs["allow_credentials"])
+        self.assertTrue(set(REQUIRED_CORS_ORIGINS).issubset(cors.kwargs["allow_origins"]))
+        self.assertTrue(cors.kwargs["allow_credentials"])
+        self.assertEqual(cors.kwargs["allow_methods"], ["*"])
+        self.assertEqual(cors.kwargs["allow_headers"], ["*"])
         self.assertNotIn("*", cors.kwargs["allow_origins"])
+
+    def test_auth_login_preflight_allows_both_frontend_origins(self) -> None:
+        for origin in REQUIRED_CORS_ORIGINS:
+            with self.subTest(origin=origin):
+                response = self.client.options(
+                    "/auth/login",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "authorization,content-type",
+                    },
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.headers.get("access-control-allow-origin"),
+                    origin,
+                )
+                self.assertEqual(
+                    response.headers.get("access-control-allow-credentials"),
+                    "true",
+                )
+                self.assertIn(
+                    "POST",
+                    response.headers.get("access-control-allow-methods", "").split(", "),
+                )
+                allowed_headers = {
+                    header.strip().lower()
+                    for header in response.headers.get(
+                        "access-control-allow-headers", ""
+                    ).split(",")
+                }
+                self.assertTrue({"authorization", "content-type"}.issubset(allowed_headers))
 
     def test_lifespan_validates_jwt_configuration(self) -> None:
         async def start_and_stop():

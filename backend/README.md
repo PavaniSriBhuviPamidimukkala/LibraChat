@@ -76,11 +76,11 @@ The API is available at `http://127.0.0.1:8000`; interactive documentation
 is at `http://127.0.0.1:8000/docs`.
 
 `GET /health` checks database connectivity and returns HTTP 503 with a
-generic message if it cannot connect. Configure comma-separated exact browser
-origins with `CORS_ORIGINS`; wildcard origins are rejected. Set this only to
-trusted origins, and keep it empty when browser cross-origin access is not
-needed. See [the Supabase deployment guide](../docs/supabase-deployment.md)
-before configuring a production database.
+generic message if it cannot connect. The two deployed LibraChat Vercel
+origins are always allowed. Add any additional trusted browser origins as a
+comma-separated list in `CORS_ORIGINS`; wildcard origins are rejected. See
+[the Supabase deployment guide](../docs/supabase-deployment.md) before
+configuring a production database.
 
 ## Authentication
 

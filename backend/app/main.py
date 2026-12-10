@@ -28,9 +28,9 @@ app = FastAPI(title="LibraChat Backend", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(CORS_ORIGINS),
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 app.include_router(health_router)
 app.include_router(auth_router)

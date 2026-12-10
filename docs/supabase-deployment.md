@@ -57,7 +57,7 @@ DATABASE_URL=
 SUPABASE_DATABASE_URL=postgresql://postgres:<DATABASE_PASSWORD>@db.<PROJECT_REF>.supabase.co:5432/postgres?sslmode=require
 GEMINI_API_KEY=<YOUR_GEMINI_API_KEY>
 JWT_SECRET=<A_RANDOM_SECRET_AT_LEAST_32_BYTES>
-CORS_ORIGINS=https://<YOUR_FRONTEND_ORIGIN>
+CORS_ORIGINS=https://libra-chat.vercel.app,https://libra-chat-7jlz00p4p-stats-ai.vercel.app
 GEMINI_MODEL=gemini-2.5-flash
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ACCESS_TOKEN_EXPIRE_MINUTES=30
@@ -107,9 +107,10 @@ Configuration terms:
   questions.
 - `JWT_SECRET`: private signing secret for login tokens; use a random value,
   not the database password.
-- `CORS_ORIGINS`: comma-separated, exact browser origins allowed to call the
-  API. Include scheme and host, with no trailing slash. Wildcards are
-  rejected. Keep this empty if only non-browser clients call the API.
+- `CORS_ORIGINS`: comma-separated, exact additional browser origins allowed
+  to call the API. The two LibraChat Vercel production origins are allowed by
+  the application. Include scheme and host, with no trailing slash.
+  Wildcards are rejected.
 - `RAG_TOP_K` and `RAG_RELEVANCE_THRESHOLD`: retrieval tuning settings.
 
 `backend/.env` is local-only and must not be committed. For deployment, add
