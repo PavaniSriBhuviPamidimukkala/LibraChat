@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -21,11 +22,15 @@ export function AuthProvider({ children }) {
       try {
         const profile = await getCurrentUser();
         if (active) setUser(profile);
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
-        if (active) {
-          setToken(null);
-          setUser(null);
+      } catch (error) {
+        if (error.response?.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          if (active) {
+            setToken(null);
+            setUser(null);
+          }
+        } else if (active) {
+          setSessionError("Unable to verify your saved session. Check your connection and sign in again.");
         }
       } finally {
         if (active) setLoading(false);
@@ -49,12 +54,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login(credentials) {
+    setSessionError("");
     const result = await loginRequest(credentials);
     localStorage.setItem(TOKEN_KEY, result.access_token);
     try {
       const profile = await getCurrentUser();
       setUser(profile);
       setToken(result.access_token);
+      setSessionError("");
     } catch (error) {
       localStorage.removeItem(TOKEN_KEY);
       setUser(null);
@@ -71,11 +78,12 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setUser(null);
+    setSessionError("");
   }
 
   const value = useMemo(
-    () => ({ user, token, loading, login, register, logout }),
-    [user, token, loading],
+    () => ({ user, token, loading, sessionError, login, register, logout }),
+    [user, token, loading, sessionError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

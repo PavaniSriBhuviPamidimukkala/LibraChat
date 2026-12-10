@@ -1,6 +1,6 @@
 import { AxiosError } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import api from "./api";
+import api, { resolveApiBaseUrl } from "./api";
 
 const defaultAdapter = api.defaults.adapter;
 
@@ -8,6 +8,15 @@ describe("API error handling", () => {
   afterEach(() => {
     api.defaults.adapter = defaultAdapter;
     vi.restoreAllMocks();
+  });
+
+  it("uses configured production API URLs and rejects missing production configuration", () => {
+    expect(resolveApiBaseUrl("https://api.example.com/", undefined)).toBe("https://api.example.com");
+    expect(() => resolveApiBaseUrl("", undefined)).toThrow("VITE_API_URL must be configured");
+  });
+
+  it("uses the local backend fallback only during development", () => {
+    expect(resolveApiBaseUrl("", "http://127.0.0.1:8000")).toBe("http://127.0.0.1:8000");
   });
 
   it("converts FastAPI validation details to a readable message", async () => {

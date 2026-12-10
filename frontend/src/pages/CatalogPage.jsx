@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
+import LoadingState from "../components/ui/LoadingState";
 import TextField from "../components/ui/TextField";
 import { getCatalog } from "../services/catalogService";
 
@@ -123,15 +125,15 @@ export default function CatalogPage() {
         </form>
       </Card>
 
-      {error && <Alert>{error}</Alert>}
-
-      {loading ? (
-        <p className="text-[#536158]">Loading library materials…</p>
+      {error ? (
+        <ErrorState message={error} onRetry={() => loadCatalog(filters)} />
+      ) : loading ? (
+        <LoadingState label="Loading library materials…" />
       ) : items.length === 0 ? (
-        <Card className="p-8 text-center">
-          <h2 className="text-xl font-extrabold text-libra-green-dark">No catalog items found</h2>
-          <p className="mt-2 text-[#536158]">Try clearing or changing the search filters.</p>
-        </Card>
+        <EmptyState
+          title="No catalog items found"
+          description="Try clearing or changing the search filters."
+        />
       ) : (
         <>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

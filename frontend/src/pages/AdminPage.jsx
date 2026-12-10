@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
+import LoadingState from "../components/ui/LoadingState";
 import TextField from "../components/ui/TextField";
 import {
   createResource,
@@ -54,10 +57,14 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState("upload");
   const [resources, setResources] = useState([]);
   const [loadingResources, setLoadingResources] = useState(false);
+  const [resourcesError, setResourcesError] = useState("");
+  const [resourceReload, setResourceReload] = useState(0);
   const [metadataForm, setMetadataForm] = useState(initialMetadataForm);
   const [editingId, setEditingId] = useState(null);
   const [books, setBooks] = useState([]);
   const [loadingBooks, setLoadingBooks] = useState(false);
+  const [booksError, setBooksError] = useState("");
+  const [bookReload, setBookReload] = useState(0);
   const [bookForm, setBookForm] = useState(initialBookForm);
   const [editingBookId, setEditingBookId] = useState(null);
 
@@ -65,13 +72,14 @@ export default function AdminPage() {
     if (activeTab !== "manage") return;
 
     let active = true;
+    setResourcesError("");
     async function loadResources() {
       setLoadingResources(true);
       try {
         const items = await getResources();
         if (active) setResources(items);
       } catch (err) {
-        if (active) setError(err.message || "Unable to load resources.");
+        if (active) setResourcesError(err.message || "Unable to load resources.");
       } finally {
         if (active) setLoadingResources(false);
       }
@@ -81,19 +89,20 @@ export default function AdminPage() {
     return () => {
       active = false;
     };
-  }, [activeTab]);
+  }, [activeTab, resourceReload]);
 
   useEffect(() => {
     if (activeTab !== "books") return;
 
     let active = true;
+    setBooksError("");
     async function loadBooks() {
       setLoadingBooks(true);
       try {
         const items = await getBooks();
         if (active) setBooks(items);
       } catch (err) {
-        if (active) setError(err.message || "Unable to load books.");
+        if (active) setBooksError(err.message || "Unable to load books.");
       } finally {
         if (active) setLoadingBooks(false);
       }
@@ -103,7 +112,7 @@ export default function AdminPage() {
     return () => {
       active = false;
     };
-  }, [activeTab]);
+  }, [activeTab, bookReload]);
 
   function change(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -311,7 +320,7 @@ export default function AdminPage() {
       </header>
 
       <Card className="p-6">
-        <div className="mb-5 flex gap-2">
+        <div className="admin-tabs mb-5 flex flex-wrap gap-2">
           <Button
             type="button"
             variant={activeTab === "upload" ? "primary" : "secondary"}
@@ -502,12 +511,18 @@ export default function AdminPage() {
             {error && <Alert>{error}</Alert>}
             {status && <Alert tone="success">{status}</Alert>}
 
-            {loadingResources ? (
-              <p className="text-[#536158]">Loading resources…</p>
+            {resourcesError ? (
+              <ErrorState
+                message={resourcesError}
+                onRetry={() => setResourceReload((value) => value + 1)}
+              />
+            ) : loadingResources ? (
+              <LoadingState label="Loading resources…" />
             ) : resources.length === 0 ? (
-              <Card className="p-6 text-center">
-                <p className="text-[#536158]">No resources have been created.</p>
-              </Card>
+              <EmptyState
+                title="No resources yet"
+                description="Create a resource or upload a PDF to add library content."
+              />
             ) : (
               <div className="grid gap-3">
                 {resources.map((resource) => (
@@ -624,12 +639,18 @@ export default function AdminPage() {
             {error && <Alert>{error}</Alert>}
             {status && <Alert tone="success">{status}</Alert>}
 
-            {loadingBooks ? (
-              <p className="text-[#536158]">Loading books…</p>
+            {booksError ? (
+              <ErrorState
+                message={booksError}
+                onRetry={() => setBookReload((value) => value + 1)}
+              />
+            ) : loadingBooks ? (
+              <LoadingState label="Loading books…" />
             ) : books.length === 0 ? (
-              <Card className="p-6 text-center">
-                <p className="text-[#536158]">No books have been created.</p>
-              </Card>
+              <EmptyState
+                title="No books yet"
+                description="Create a book to add it to the library catalog."
+              />
             ) : (
               <div className="grid gap-3">
                 {books.map((book) => (

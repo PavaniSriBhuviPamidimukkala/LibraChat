@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
+import LoadingState from "../components/ui/LoadingState";
 import { useAuth } from "../context/AuthContext";
 import { getDashboardData } from "../services/dashboardService";
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [data, setData] = useState({ books: [], resources: [], history: [] });
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError("");
 
     async function loadDashboard() {
       try {
@@ -30,7 +35,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reload]);
 
   return (
     <section className="mx-auto max-w-6xl">
@@ -46,13 +51,13 @@ export default function DashboardPage() {
         )}
       </header>
 
-      {error && <Alert>{error}</Alert>}
+      {error && <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-[#6d7c72]">Books</p>
           <p className="mt-2 text-3xl font-extrabold text-libra-green-dark">
-            {loading ? "…" : data.books.length}
+            {loading ? "…" : error ? "—" : data.books.length}
           </p>
           <Link to="/catalog" className="mt-4 inline-block no-underline">
             <Button type="button" variant="secondary">Browse catalog</Button>
@@ -62,7 +67,7 @@ export default function DashboardPage() {
         <Card className="p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-[#6d7c72]">Resources</p>
           <p className="mt-2 text-3xl font-extrabold text-libra-green-dark">
-            {loading ? "…" : data.resources.length}
+            {loading ? "…" : error ? "—" : data.resources.length}
           </p>
           <Link to="/chat" className="mt-4 inline-block no-underline">
             <Button type="button" variant="secondary">Ask the library</Button>
@@ -72,7 +77,7 @@ export default function DashboardPage() {
         <Card className="p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-[#6d7c72]">Chat history</p>
           <p className="mt-2 text-3xl font-extrabold text-libra-green-dark">
-            {loading ? "…" : data.history.length}
+            {loading ? "…" : error ? "—" : data.history.length}
           </p>
           {user?.role === "admin" ? (
             <Link to="/admin" className="mt-4 inline-block no-underline">
@@ -90,9 +95,14 @@ export default function DashboardPage() {
         <Card className="p-5">
           <h2 className="text-xl font-extrabold text-libra-green-dark">Recent questions</h2>
           {loading ? (
-            <p className="mt-4 text-[#536158]">Loading recent questions…</p>
-          ) : data.history.length === 0 ? (
-            <p className="mt-4 text-[#536158]">No chat history yet.</p>
+            <LoadingState label="Loading recent questions…" />
+          ) : error ? null : data.history.length === 0 ? (
+            <EmptyState
+              title="No chat history yet"
+              description="Your recent library questions will appear here."
+              className="mt-4"
+              inline
+            />
           ) : (
             <div className="mt-4 grid gap-3">
               {data.history.map((entry) => (

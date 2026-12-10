@@ -11,10 +11,11 @@ const authService = vi.hoisted(() => ({
 vi.mock("../services/authService", () => authService);
 
 function AuthState() {
-  const { user, loading, login, logout } = useAuth();
+  const { user, loading, sessionError, login, logout } = useAuth();
   return (
     <div>
       <span>{loading ? "loading" : user?.name || "signed out"}</span>
+      {sessionError && <p role="alert">{sessionError}</p>}
       <button onClick={() => login({ email: "student@example.edu", password: "pass" })}>Login</button>
       <button onClick={logout}>Logout</button>
     </div>
@@ -49,5 +50,17 @@ describe("AuthProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Logout" }));
     expect(screen.getByText("signed out")).toBeInTheDocument();
     expect(localStorage.getItem("librachat_token")).toBeNull();
+  });
+
+  it("preserves a saved token and surfaces transient profile lookup failures", async () => {
+    localStorage.setItem("librachat_token", "saved-token");
+    authService.getCurrentUser.mockRejectedValue(new Error("Network Error"));
+
+    render(<AuthProvider><AuthState /></AuthProvider>);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to verify your saved session.",
+    );
+    expect(localStorage.getItem("librachat_token")).toBe("saved-token");
   });
 });

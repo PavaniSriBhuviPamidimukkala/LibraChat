@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
+import LoadingState from "../components/ui/LoadingState";
 import TextField from "../components/ui/TextField";
 import { askLibrary, getChatHistory } from "../services/chatService";
 
@@ -16,10 +19,14 @@ export default function ChatPage() {
   const [busy, setBusy] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [historyReload, setHistoryReload] = useState(0);
   const conversationRef = useRef(null);
 
   useEffect(() => {
     let active = true;
+    setLoadingHistory(true);
+    setHistoryError("");
 
     async function loadHistory() {
       try {
@@ -38,7 +45,7 @@ export default function ChatPage() {
           ]),
         );
       } catch (err) {
-        if (active) setError(err.message || "Unable to load chat history.");
+        if (active) setHistoryError(err.message || "Unable to load chat history.");
       } finally {
         if (active) setLoadingHistory(false);
       }
@@ -48,7 +55,7 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [historyReload]);
 
   useEffect(() => {
     const conversation = conversationRef.current;
@@ -91,7 +98,7 @@ export default function ChatPage() {
   }
 
   return (
-    <section className="mx-auto flex h-[calc(100vh-76px)] max-w-6xl flex-col gap-4">
+    <section className="chat-page mx-auto flex max-w-6xl flex-col gap-4">
       <header>
         <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#6d7c72]">
           AI librarian
@@ -123,6 +130,12 @@ export default function ChatPage() {
         />
       </Card>
 
+      {historyError && (
+        <ErrorState
+          message={historyError}
+          onRetry={() => setHistoryReload((value) => value + 1)}
+        />
+      )}
       {error && <Alert>{error}</Alert>}
 
       <div
@@ -130,14 +143,13 @@ export default function ChatPage() {
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-2"
         aria-live="polite"
       >
-        {loadingHistory && <p className="text-[#536158]">Loading chat history…</p>}
-        {!loadingHistory && messages.length === 0 && (
-          <Card className="max-w-xl p-5">
-            <p className="font-bold text-libra-green-dark">Start a library question</p>
-            <p className="mt-2 text-sm leading-6 text-[#536158]">
-              LibraChat answers from uploaded college-library materials and may cite source titles and excerpts.
-            </p>
-          </Card>
+        {loadingHistory && <LoadingState label="Loading chat history…" />}
+        {!loadingHistory && !historyError && messages.length === 0 && (
+          <EmptyState
+            title="Start a library question"
+            description="LibraChat answers from uploaded college-library materials and may cite source titles and excerpts."
+            className="max-w-xl"
+          />
         )}
         {messages.map((message) => (
           <article
@@ -170,7 +182,7 @@ export default function ChatPage() {
         ))}
         {busy && (
           <article className="max-w-[85%] self-start rounded-2xl border border-[#dde4da] bg-white px-4 py-3">
-            <p className="text-[#536158]">Searching library materials…</p>
+            <LoadingState label="Searching library materials…" compact />
           </article>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import Logo from "../components/Logo";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import { useAuth } from "../context/AuthContext";
@@ -24,9 +25,9 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-libra-surface text-[#17231d]">
       <header className="border-b border-[#dde4da] bg-white/90">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <Link to="/" className="text-xl font-extrabold text-libra-green-dark">
-            Libra<span className="text-[#b18a30]">Chat</span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <Link to="/" className="no-underline" aria-label="LibraChat home">
+            <Logo className="w-24 sm:w-32 md:w-40" />
           </Link>
           {!loading &&
             (user ? (
@@ -34,7 +35,7 @@ export default function LandingPage() {
                 <Button type="button">Open LibraChat</Button>
               </Link>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Link to="/login" className="rounded-lg px-3 py-2 font-bold text-libra-green no-underline">
                   Sign in
                 </Link>

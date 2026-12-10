@@ -36,4 +36,18 @@ describe("CatalogPage", () => {
     render(<CatalogPage />);
     expect(await screen.findByText("No catalog items found")).toBeInTheDocument();
   });
+
+  it("shows a retry action when loading the catalog fails", async () => {
+    getCatalog
+      .mockRejectedValueOnce(new Error("Catalog is unavailable."))
+      .mockResolvedValueOnce([
+        { id: "book-1", kind: "Book", title: "Algorithms", author: "A. Author" },
+      ]);
+    render(<CatalogPage />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Catalog is unavailable.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Algorithms")).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import Logo from "../components/Logo";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import TextField from "../components/ui/TextField";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
@@ -27,21 +32,38 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
-      <form className="card auth-card" onSubmit={submit}>
-        <p className="eyebrow">College library</p>
-        <h1>Welcome back</h1>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>{submitting ? "Signing in…" : "Sign in"}</button>
-        <Link to="/register">Create an account</Link>
-      </form>
+      <Card className="auth-card">
+        <Link to="/" className="mx-auto mb-2 block w-36 sm:w-44" aria-label="LibraChat home">
+          <Logo className="w-full" />
+        </Link>
+        <form className="auth-form" onSubmit={submit}>
+          <p className="eyebrow">College library</p>
+          <h1>Welcome back</h1>
+          <TextField
+            id="login-email"
+            label="Email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+          />
+          <TextField
+            id="login-password"
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+            required
+          />
+          {error && <Alert>{error}</Alert>}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Signing in…" : "Sign in"}
+          </Button>
+          <Link to="/register">Create an account</Link>
+        </form>
+      </Card>
     </div>
   );
 }
