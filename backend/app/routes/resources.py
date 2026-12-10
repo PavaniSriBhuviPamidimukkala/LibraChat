@@ -32,6 +32,7 @@ from app.services.document_ingestion_service import (
 )
 from app.services.gemini_service import GeminiConfigurationError
 from app.services.resource_service import (
+    ResourceContentUpdateRequiresReindexError,
     ResourceNotFoundError,
     create_resource,
     delete_resource,
@@ -174,6 +175,11 @@ def edit_resource(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Resource not found.",
+        ) from None
+    except ResourceContentUpdateRequiresReindexError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Changing indexed document content requires uploading and indexing it again.",
         ) from None
     return ResourceRead.model_validate(resource)
 

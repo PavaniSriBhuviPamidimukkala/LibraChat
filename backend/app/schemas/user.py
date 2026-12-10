@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict
 
 UserRole = Literal["student", "admin"]
 
@@ -12,7 +12,7 @@ class UserRead(BaseModel):
 
     id: UUID
     name: str
-    email: EmailStr
+    email: str
     role: UserRole
     department: str | None
     created_at: datetime

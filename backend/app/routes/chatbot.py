@@ -134,6 +134,7 @@ async def query_chatbot(
         user_id=current_user.id,
         question=payload.question,
         answer=answer,
+        sources=[source.model_dump() for source in sources],
     )
     db.add(history)
     try:

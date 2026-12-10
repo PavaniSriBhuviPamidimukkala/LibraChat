@@ -4,12 +4,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class ChatHistoryCreate(BaseModel):
-    user_id: UUID
-    question: str = Field(min_length=1)
-    answer: str = Field(min_length=1)
-
-
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     department: str | None = Field(default=None, max_length=255)
@@ -40,6 +34,13 @@ class ChatSource(BaseModel):
     title: str = Field(min_length=1)
     type: str = Field(min_length=1)
     chunk: str = Field(min_length=1)
+
+
+class ChatHistoryCreate(BaseModel):
+    user_id: UUID
+    question: str = Field(min_length=1)
+    answer: str = Field(min_length=1)
+    sources: list[ChatSource] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):

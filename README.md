@@ -16,7 +16,8 @@ general-purpose chatbot.
   filters, and source citations in chatbot responses.
 - A database connectivity endpoint at `/health` and exact-origin CORS
   configuration for browser clients.
-- Frontend directories are still placeholders; no React application exists.
+- React.js frontend provides landing, login, registration, catalog, chat, and
+  administrator resource-upload experiences.
 
 ## Technology
 
@@ -25,7 +26,7 @@ general-purpose chatbot.
   pgvector for deployment
 - **Authentication:** JWT with bcrypt password hashing
 - **AI:** Google Gemini for embeddings and answer generation
-- **Frontend:** React.js and Tailwind CSS (future phase)
+- **Frontend:** React.js and Vite
 
 ## Run the backend
 
@@ -66,11 +67,35 @@ cd backend
 python -m unittest discover -s tests -v
 ```
 
+Run frontend tests and build:
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+## Run with Docker Compose
+
+Copy the backend environment template and configure local or deployment
+values:
+
+```bash
+cp backend/.env.example backend/.env
+docker compose up --build
+```
+
+The frontend is available at `http://localhost:8080`. Docker Compose defaults
+the backend CORS origin to that address and proxies `/api` requests to the
+backend container.
+
 ## Development phases
 
 Phases 1–10 established the backend foundation, database/authentication,
 library APIs, document ingestion, vector search, citations, and RAG relevance
 controls. Phase 10.5 validates the ingestion/retrieval pipeline, provides
 existing-chunk re-embedding and an evaluation dataset, and prepares
-Supabase/pgvector production verification. Frontend development is the next
-phase.
+Supabase/pgvector production verification. Phase 11 provides the React
+student/admin workflows and automated frontend tests. Live Supabase/Gemini
+smoke tests and deployment validation still require deployment-managed
+credentials and infrastructure.

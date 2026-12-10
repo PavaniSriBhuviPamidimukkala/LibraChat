@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, Index, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.database import Base
@@ -11,6 +11,11 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("role IN ('student', 'admin')", name="ck_users_role"),
+        Index(
+            "uq_users_email_lower",
+            func.lower(text("email")),
+            unique=True,
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

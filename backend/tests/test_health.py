@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from unittest.mock import patch
 
@@ -6,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from app.core.config import CORS_ORIGINS
-from app.main import app
+from app.main import app, lifespan
 
 
 class HealthTests(unittest.TestCase):
@@ -54,6 +55,20 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(cors.kwargs["allow_origins"], list(CORS_ORIGINS))
         self.assertFalse(cors.kwargs["allow_credentials"])
         self.assertNotIn("*", cors.kwargs["allow_origins"])
+
+    def test_lifespan_validates_jwt_configuration(self) -> None:
+        async def start_and_stop():
+            async with lifespan(app):
+                pass
+
+        with (
+            patch("app.main.validate_jwt_configuration") as validate,
+            patch("app.main.initialize_local_database"),
+            patch("app.main.close_gemini_client", return_value=None),
+        ):
+            asyncio.run(start_and_stop())
+
+        validate.assert_called_once_with()
 
 
 if __name__ == "__main__":

@@ -317,9 +317,18 @@ repository and no live endpoint has been contacted.
 
 ### Phase 11 — Application scaffolding and library experience
 
-- Initialize React.js and Tailwind CSS in `frontend/`.
-- Establish frontend/backend development conventions and API boundaries.
-- Add basic automated checks for the application scaffolds.
-- Build the landing page, student and administrator login flows, dashboards,
+- [x] Initialize React.js and Vite in `frontend/`.
+- [x] Establish frontend/backend development conventions and API boundaries.
+- [x] Build student and administrator login flows, catalog views, dashboards,
   and library chat interface.
-- Add library search and resource-management workflows.
+- [x] Add library search and resource-management workflows.
+- [x] Add component and service tests for authentication guards, catalog,
+  chatbot, admin upload, and API error handling.
+
+#### Verification boundaries
+
+The frontend test suite runs against mocked API services; backend tests use
+isolated SQLite databases and mocked external Gemini calls. Production
+frontend/backend builds, Docker image builds, and SQLite migrations are
+verified locally. Live Supabase, Gemini, Render, and Vercel workflows remain
+unverified and require deployment-managed credentials.

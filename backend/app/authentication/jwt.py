@@ -1,11 +1,14 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from uuid import uuid4
 
 import jwt
 
 from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, JWT_SECRET
 
 ALGORITHM = "HS256"
+ISSUER = "librachat"
+AUDIENCE = "librachat-api"
 _ALLOWED_ROLES = {"student", "admin"}
 
 
@@ -46,6 +49,9 @@ def create_access_token(
     claims = {
         "sub": subject,
         "role": role,
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "jti": str(uuid4()),
         "iat": now,
         "exp": expires_at,
     }
@@ -58,7 +64,9 @@ def decode_access_token(token: str) -> dict[str, Any]:
             token,
             _get_secret(),
             algorithms=[ALGORITHM],
-            options={"require": ["sub", "role", "iat", "exp"]},
+            issuer=ISSUER,
+            audience=AUDIENCE,
+            options={"require": ["sub", "role", "iss", "aud", "jti", "iat", "exp"]},
         )
     except jwt.InvalidTokenError as exc:
         raise InvalidAccessTokenError("Invalid or expired access token.") from exc

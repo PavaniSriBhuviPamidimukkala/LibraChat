@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.authentication.jwt import validate_jwt_configuration
 from app.core.config import CORS_ORIGINS
 from app.database.database import initialize_local_database
 from app.routes.auth import router as auth_router
@@ -15,6 +16,7 @@ from app.services.gemini_service import close_gemini_client
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    validate_jwt_configuration()
     initialize_local_database()
     try:
         yield

@@ -150,6 +150,45 @@ class ResourceUploadTests(unittest.TestCase):
             )
             self.assertEqual(excluded_chunks, [])
 
+    def test_resource_metadata_update_refreshes_chunk_metadata(self) -> None:
+        app.dependency_overrides[get_current_user] = lambda: self.admin
+        with patch(
+            "app.services.document_ingestion_service.embed_documents",
+            new=AsyncMock(
+                return_value=[[0.1] * GEMINI_EMBEDDING_DIMENSIONS]
+            ),
+        ):
+            uploaded = self._upload(self.pdf_data)
+        self.assertEqual(uploaded.status_code, 201, uploaded.text)
+
+        payload = {
+            "title": "Updated Python Guide",
+            "type": "guide",
+            "department": "Engineering",
+            "semester": "2",
+            "content": uploaded.json()["content"],
+            "file_url": None,
+        }
+        response = self.client.put(
+            f"/resources/{uploaded.json()['id']}",
+            json=payload,
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        with Session(self.engine) as db:
+            chunk = db.scalar(select(ResourceChunk))
+            self.assertEqual(chunk.chunk_metadata["title"], "Updated Python Guide")
+            self.assertEqual(chunk.chunk_metadata["type"], "guide")
+            self.assertEqual(chunk.chunk_metadata["department"], "Engineering")
+            self.assertEqual(chunk.chunk_metadata["semester"], "2")
+
+        payload["content"] = "Changed source text without re-indexing."
+        rejected = self.client.put(
+            f"/resources/{uploaded.json()['id']}",
+            json=payload,
+        )
+        self.assertEqual(rejected.status_code, 409, rejected.text)
+
     def test_invalid_pdf_is_rejected(self) -> None:
         app.dependency_overrides[get_current_user] = lambda: self.admin
         response = self._upload(b"not a PDF")
@@ -210,6 +249,20 @@ class ResourceUploadTests(unittest.TestCase):
             history = db.scalar(select(ChatHistory))
             self.assertIsNotNone(history)
             self.assertIn("[Source: Python Guide]", history.answer)
+            self.assertEqual(
+                [
+                    {
+                        "title": "Python Guide",
+                        "type": "resource",
+                        "chunk": "Python resources are available.",
+                    }
+                ],
+                history.sources,
+            )
+
+        history_response = self.client.get("/chatbot/history")
+        self.assertEqual(history_response.status_code, 200, history_response.text)
+        self.assertEqual(history_response.json()[0]["sources"], history.sources)
 
     def test_chat_empty_retrieval_returns_no_sources(self) -> None:
         app.dependency_overrides[get_current_user] = lambda: self.student

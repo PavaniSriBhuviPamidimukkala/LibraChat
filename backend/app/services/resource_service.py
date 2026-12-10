@@ -3,11 +3,15 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.resource import Resource
+from app.models.resource import Resource, ResourceChunk
 from app.schemas.resource import ResourceCreate
 
 
 class ResourceNotFoundError(Exception):
+    pass
+
+
+class ResourceContentUpdateRequiresReindexError(Exception):
     pass
 
 
@@ -48,8 +52,28 @@ def update_resource(
     if resource is None:
         raise ResourceNotFoundError
 
-    for field, value in _resource_values(payload).items():
+    values = _resource_values(payload)
+    chunks = list(
+        db.scalars(
+            select(ResourceChunk).where(ResourceChunk.resource_id == resource_id)
+        )
+    )
+    if chunks and values["content"] != resource.content:
+        raise ResourceContentUpdateRequiresReindexError
+
+    for field, value in values.items():
         setattr(resource, field, value)
+
+    metadata_updates = {
+        "title": payload.title,
+        "type": payload.type,
+        "department": payload.department,
+        "semester": payload.semester,
+    }
+    for chunk in chunks:
+        metadata = dict(chunk.chunk_metadata or {})
+        metadata.update(metadata_updates)
+        chunk.chunk_metadata = metadata
 
     db.commit()
     db.refresh(resource)
